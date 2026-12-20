@@ -2472,8 +2472,9 @@ function adminOrderCard(o,compact){
           (o.botSent?" — বটের ইনবক্সে পাঠানো হয়েছে।":"")+'</div>';
       }
     }
-    if(o.option==="instant"&&o.deliveryText) info+='<div class="panel" style="margin:8px 0"><b>⚡ ডেলিভারি দেওয়া হয়েছে</b>'+
-      '<div class="small" style="word-break:break-all">'+esc(o.deliveryText)+"</div></div>";
+    if(o.option==="instant"&&o.deliveryText){ var _dl=String(o.deliveryText).split("\n").filter(function(x){return x.trim();});
+      info+='<div class="panel" style="margin:8px 0"><b>⚡ ডেলিভারি দেওয়া হয়েছে ('+_dl.length+' পিস)</b><div class="small">লাইনে টিপ দিলেই কপি হবে 👇</div>'+
+      _dl.map(function(ln,i){ return '<div class="small" data-act="copy" data-v="'+esc(ln)+'" style="word-break:break-all;padding:7px 8px;margin-top:5px;border:1px solid rgba(255,255,255,.14);border-radius:9px;cursor:pointer">'+(i+1)+". "+esc(String(ln).split("\t").join(" | "))+"</div>"; }).join("")+"</div>"; }
     var buyer=(S.users||[]).filter(function(u){return u.id===o.uid||(o.tgId&&String(u.tgId||"")===String(o.tgId));})[0]||{};
     var bname=o.userName||buyer.name||"ক্রেতা", bid=o.tgId||buyer.tgId||o.uid||"";
     var small='<div class="ordfile" data-act="openorder" data-v="'+o.id+'"><div class="ofic">'+(o.option==="host"?"🚀":o.kind==="sell"?"💎":"💻")+'</div>'+
@@ -2706,7 +2707,9 @@ function histOrderCard(o){
   var h='<div class="mini"><div class="tt">'+esc(o.title||"প্রোডাক্ট")+
     (o.qty?" — "+esc(o.qty)+" পিস":"")+statusBadge(o.status)+
     '<span class="badge b-pend">'+reqTypeLabel(o)+'</span></div>'+
-    '<div class="small">🗓 '+fmtDate(o.createdAt)+" • "+taka(o.price)+
+    '<div class="small">🗓 '+fmtDate(o.createdAt)+" • মোট "+taka(o.price)+
+    (o.planLabel?" • 🏷️ "+esc(o.planLabel):"")+
+    (o.unitPrice&&o.qty>1?" • প্রতি পিস "+taka(o.unitPrice):"")+
     (o.deliveredAt?" • ডেলিভারি: "+fmtDate(o.deliveredAt):"")+'</div>';
   h+=buyerDetailsHtml(o);
   var lines=histOrderLines(o);
