@@ -1196,6 +1196,25 @@ function parseStockFile(file){
   if(/\.xlsx$/.test(nm)) return file.arrayBuffer().then(parseXlsx);
   return file.text().then(function(t){ return parseStockText(t,/\.(csv|tsv)$/.test(nm)); });
 }
+
+function googleSheetCsvUrl(link){
+  var u=String(link||"").trim();
+  var pub=u.match(/docs\.google\.com\/spreadsheets\/d\/e\/([A-Za-z0-9_-]+)/);
+  if(pub) return "https://docs.google.com/spreadsheets/d/e/"+pub[1]+"/pub?output=csv";
+  var m=u.match(/docs\.google\.com\/spreadsheets\/d\/([A-Za-z0-9_-]+)/);
+  if(!m) return "";
+  var gid=(u.match(/[?#&]gid=(\d+)/)||[])[1];
+  return "https://docs.google.com/spreadsheets/d/"+m[1]+"/export?format=csv"+(gid?"&gid="+gid:"");
+}
+function addStockPiecesFlow(pieces,msg){
+  if(!pieces.length){ if(msg) msg.textContent="⚠️ কোনো স্টক পাওয়া যায়নি। A ঘরে প্রতি লাইনে এক পিস থাকতে হবে।"; return Promise.resolve(); }
+  if(!confirm(pieces.length+" পিস স্টক পাওয়া গেছে। যোগ করবেন?")){ if(msg) msg.textContent=""; return Promise.resolve(); }
+  toast("⏳ স্টক যোগ হচ্ছে...");
+  return encryptPieces(pieces).then(function(enc){ return addSellStock(S.sellStockFor,enc); }).then(function(n){
+    S.sellStockPieces=null; reloadAll("✅ "+pieces.length+" পিস স্টক যোগ হয়েছে, এখন মোট "+n+" পিস");
+    setTimeout(loadSellStockPieces,600);
+  });
+}
 /* ---------- প্রিমিয়াম লোডিং পেজ ---------- */
 function splashHtml(){
   var st=S.settings||{};
@@ -1428,11 +1447,11 @@ function renderSellFmt(){
   if(sellIsManual(p,qty)){
     wrap.innerHTML='<div class="notice">🤝 এই পরিমাণে অ্যাডমিন নিজে হাতে অ্যাকাউন্ট পাঠিয়ে দিবেন। কিনলে অর্ডার হয়ে যাবে, একটু অপেক্ষা করতে হবে।</div>';
   } else {
-    wrap.innerHTML='<div class="small" style="margin-top:10px">অ্যাকাউন্টগুলো <b>কীভাবে নিবেন</b>?</div>'+
-      '<div class="optbox'+(S.sellFmt==="sheet"?" on":"")+'" data-act="sellfmt" data-v="sheet"><div class="ot">📊 গুগল শিট ফাইলে নিব</div>'+
-      '<div class="od">ফাইলটা বটের ইনবক্সে যাবে, খুলে A, B ঘরে সব দেখতে পারবেন।</div></div>'+
-      '<div class="optbox'+(S.sellFmt==="text"?" on":"")+'" data-act="sellfmt" data-v="text"><div class="ot">📝 টেক্সট আকারে নিব</div>'+
-      '<div class="od">বটের ইনবক্সে লেখা আকারে চলে আসবে, লাইনে টিপ দিলে কপি হবে।</div></div>';
+    wrap.innerHTML='<div class="small" style="margin-top:10px">প্রোডাক্ট <b>কীভাবে নিবেন</b>? একটা কার্ডে ট্যাপ করুন — যেটা সিলেক্ট করবেন, সেভাবেই অটোমেটিক ডেলিভারি হবে।</div>'+
+      '<div class="optbox'+(S.sellFmt==="text"?" on":"")+'" data-act="sellfmt" data-v="text"><div class="ot">📝 টেক্সট আকারে</div>'+
+      '<div class="od">বটের ইনবক্সে লেখা আকারে আসবে, প্রতিটা পিসে টিপ দিলে কপি হবে।</div></div>'+
+      '<div class="optbox'+(S.sellFmt==="sheet"?" on":"")+'" data-act="sellfmt" data-v="sheet"><div class="ot">📊 গুগল শিট ফাইলে</div>'+
+      '<div class="od">গুগল শিট ফাইলটা বটের ইনবক্সে যাবে, খুলে A, B ঘরে সব দেখতে পারবেন।</div></div>';
   }
   var bb=document.getElementById("buy-btn");
   if(bb) bb.textContent=sellIsManual(p,qty)?"🤝 অর্ডার করুন":"🛒 কিনুন — "+taka(buyPrice(p));
@@ -2338,7 +2357,12 @@ function adminSellStock(){
      '<div class="small" style="margin:5px 0">সেল বটের মতোই: শিটে যাই থাকুক, হিসাব <b>A ঘরের লাইন</b> ধরে — A ঘরে যত লাইন, তত পিস। পুরো লাইনটাই (A, B, C ঘর) ক্রেতা পাবে। .xlsx / .csv / .tsv / .txt চলবে। '+
      '🔒 স্টক এনক্রিপ্ট করে রাখা হয় — বাইরে থেকে কেউ পড়তে পারবে না।</div>'+
      '<input id="stock-file" type="file" accept=".xlsx,.csv,.tsv,.txt">'+
-     '<div class="small" id="stock-file-msg"></div></div>';
+     '<div class="small" id="stock-file-msg"></div>'+
+     '<label class="fl">🔗 অথবা গুগল শিটের পাবলিক লিংক দিন</label>'+
+     '<input id="stock-sheet-link" type="url" placeholder="https://docs.google.com/spreadsheets/d/...">'+
+     '<div class="small">শিটটা আগে পাবলিক করুন: শিটে Share → General access → Anyone with the link। A ঘরের প্রতি লাইন = এক পিস।</div>'+
+     '<button class="btn btn-blue" data-act="addstocklink" data-v="'+p.id+'">🔗 লিংক থেকে স্টক যোগ করুন</button>'+
+     '<div class="small" id="stock-link-msg"></div></div>';
   h+='<div class="panel"><div style="font-weight:700">✍️ হাতে লিখে স্টক যোগ করুন</div>'+
      '<label class="fl">প্রতি লাইনে এক পিস করে লিখুন</label>'+
      '<textarea id="stock-manual" placeholder="প্রতি লাইনে একটা করে আইডি/অ্যাকাউন্ট লিখুন" style="min-height:110px"></textarea>'+
@@ -3428,6 +3452,17 @@ document.addEventListener("click",function(ev){
         .catch(function(e){ toast("মোছা যায়নি: "+e.message); });
   }
   else if(act==="sellstock"){ S.sellStockFor=v; S.sellStockPieces=null; S.adminPage="sell-stock"; render(); window.scrollTo(0,0); loadSellStockPieces(); }
+  else if(act==="addstocklink"){
+    var linkEl=document.getElementById("stock-sheet-link"), lmsg=document.getElementById("stock-link-msg");
+    var csvUrl=googleSheetCsvUrl(linkEl?linkEl.value:"");
+    if(!csvUrl){ toast("সঠিক গুগল শিট লিংক দিন"); return; }
+    if(lmsg) lmsg.textContent="⏳ গুগল শিট পড়া হচ্ছে...";
+    fetch(csvUrl).then(function(r){ if(!r.ok) throw new Error("শিট পাওয়া যায়নি ("+r.status+") — শিট পাবলিক করা আছে তো?"); return r.text(); })
+    .then(function(t){
+      if(/^\s*</.test(t)) throw new Error("শিটটা পাবলিক না। Share → Anyone with the link করে আবার চেষ্টা করুন।");
+      return addStockPiecesFlow(parseStockText(t,true),lmsg);
+    }).catch(function(e){ if(lmsg) lmsg.textContent="⚠️ "+e.message; toast(e.message); });
+  }
   else if(act==="addstockmanual"){
     var pieces=parseStockText(document.getElementById("stock-manual").value,false);
     if(!pieces.length){ toast("স্টক লিখুন — প্রতি লাইনে এক পিস"); return; }
