@@ -85,7 +85,9 @@ textarea{min-height:74px;resize:vertical}
 .b-ok{background:rgba(16,185,129,.22);color:#6ee7b7}.b-pend{background:rgba(245,158,11,.22);color:#fcd34d}.b-rej{background:rgba(239,68,68,.22);color:#fca5a5}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;background:#221a4d;border:1px solid rgba(255,215,106,.5);color:#fff;border-radius:14px;padding:12px 18px;font-size:14.5px;font-weight:600;z-index:99;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .modalbg{position:fixed;inset:0;background:rgba(5,3,20,.78);z-index:80;display:flex;align-items:flex-end;justify-content:center}
-.modal{position:relative;background:#1d1747;border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px} .modal-close{position:absolute;top:10px;right:10px;z-index:5;width:40px;height:40px;border:none;border-radius:50%;background:rgba(10,6,35,.72);color:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.45)} .modal-close:active{transform:scale(.94)}
+.modal{position:relative;background:#1d1747;border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px}
+.modal-close{position:absolute;top:10px;right:10px;z-index:5;width:40px;height:40px;border:none;border-radius:50%;background:rgba(10,6,35,.72);color:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.modal-close:active{transform:scale(.94)}
 .modal .thumb{height:170px;font-size:64px}
 .optbox{border:2px solid rgba(255,255,255,.16);border-radius:16px;padding:13px;margin:10px 0;cursor:pointer;position:relative}
 .optbox.on{border-color:#f59e0b;background:rgba(245,158,11,.16);box-shadow:0 0 0 2px rgba(245,158,11,.35)}
@@ -825,6 +827,95 @@ function collectPlans(prefix){
   });
   return bad?null:out;
 }
+
+/* ---------- ক্রেতার ডিটেইলস (পারমিশন) — সিরিয়াল অনুযায়ী ---------- */
+var BUYER_FIELD_PRESETS=[
+  {key:"gmail",label:"জিমেল অ্যাড্রেস",icon:"📧",ph:"আপনার জিমেল অ্যাড্রেসটা লিখুন"},
+  {key:"password",label:"পাসওয়ার্ড",icon:"🔑",ph:"পাসওয়ার্ডটা লিখুন"},
+  {key:"botToken",label:"বটের টোকেন",icon:"🤖",ph:"BotFather থেকে পাওয়া টোকেনটা বসান"},
+  {key:"adminId",label:"অ্যাডমিন আইডি",icon:"🆔",ph:"আপনার টেলিগ্রাম অ্যাডমিন আইডি বসান"},
+  {key:"botLink",label:"বটের লিংক",icon:"🔗",ph:"যেমন: t.me/YourBot"}];
+function bnSerial(i){ return ["১ম","২য়","৩য়","৪র্থ","৫ম","৬ষ্ঠ","৭ম","৮ম","৯ম","১০ম"][i]||((i+1)+" নম্বর"); }
+function prodBuyerFields(p){ return (p&&Array.isArray(p.buyerFields)?p.buyerFields:[])
+  .filter(function(x){return x&&String(x.label||"").trim();})
+  .map(function(x){return {key:String(x.key||"custom"),label:String(x.label).trim()};}); }
+function buyerFieldPreset(key){ return BUYER_FIELD_PRESETS.filter(function(x){return x.key===key;})[0]; }
+function buyerFieldRowHtml(prefix,f,i){
+  var pr=buyerFieldPreset(f.key);
+  return '<div class="bfrow" data-key="'+esc(f.key)+'" data-label="'+esc(f.label)+'" '+
+    'style="display:flex;align-items:center;gap:8px;padding:9px 10px;margin-top:6px;border:1px solid rgba(255,215,106,.45);border-radius:11px;background:rgba(255,215,106,.08)">'+
+    '<b class="bfserial" style="color:#ffd76a;white-space:nowrap">'+bnSerial(i)+'</b>'+
+    '<span style="flex:1;font-weight:700">'+esc(pr?pr.icon+" ":"📝 ")+esc(f.label)+'</span>'+
+    '<button class="copybtn" style="background:#ef4444;color:#fff" data-act="delbuyerfield" data-v="'+prefix+'">✕</button></div>';
+}
+function buyerFieldsEditorHtml(prefix,p){
+  var fields=prodBuyerFields(p);
+  var h='<label class="fl">📝 ক্রেতার ডিটেইলস (পারমিশন) — অর্ডারের আগে ক্রেতা কী কী দেবে</label>'+
+    '<div class="small">যেটা যেটা লাগবে, সিরিয়াল অনুযায়ী একটা একটা করে টিপ দিন — <b>১ম, ২য়, ৩য়</b> এই 순서েই ক্রেতা দেখবে আর সবগুলো দিতেই হবে। '+
+    'যেমন Gemini Pro-তে ১ম জিমেল অ্যাড্রেস; কোডিং ফাইল লাইভসহ নিলে বটের টোকেন, অ্যাডমিন আইডি, বটের লিংক। '+
+    'কিছুই না দিলে আগের মতোই অর্ডার হবে, কোনো ডিটেইলস চাইবে না।</div>'+
+    '<div class="cats" style="margin-top:8px">'+
+    BUYER_FIELD_PRESETS.map(function(f){
+      return '<button class="catbtn" data-act="addbuyerfield" data-v="'+prefix+":"+f.key+'">'+f.icon+" "+esc(f.label)+'</button>';
+    }).join("")+'</div>'+
+    '<div class="rowbtns" style="margin-top:8px"><input id="'+prefix+'-bf-custom" placeholder="➕ নিজে লিখুন — যেমন: ফোন নম্বর" style="flex:1">'+
+    '<button class="copybtn" data-act="addbuyerfield" data-v="'+prefix+':custom">➕ যোগ করুন</button></div>'+
+    '<div id="'+prefix+'-buyerfields">'+fields.map(function(f,i){return buyerFieldRowHtml(prefix,f,i);}).join("")+'</div>';
+  return h;
+}
+function renumberBuyerFields(prefix){
+  var wrap=document.getElementById(prefix+"-buyerfields"); if(!wrap) return;
+  Array.prototype.forEach.call(wrap.querySelectorAll(".bfrow"),function(r,i){
+    var el=r.querySelector(".bfserial"); if(el) el.textContent=bnSerial(i);
+  });
+}
+function collectBuyerFields(prefix){
+  var wrap=document.getElementById(prefix+"-buyerfields"); if(!wrap) return [];
+  var out=[];
+  Array.prototype.forEach.call(wrap.querySelectorAll(".bfrow"),function(r){
+    out.push({key:r.getAttribute("data-key")||"custom",label:r.getAttribute("data-label")||""});
+  });
+  return out.filter(function(x){return x.label.trim();});
+}
+function buyerDetailsFormHtml(p){
+  var fields=prodBuyerFields(p); if(!fields.length) return "";
+  var h='<div id="buyer-details-form"><div class="notice" style="margin-top:12px">📝 অর্ডারের আগে নিচের ডিটেইলসগুলো সিরিয়াল অনুযায়ী দিন — সবগুলোই দিতে হবে।</div>';
+  fields.forEach(function(f,i){
+    var pr=buyerFieldPreset(f.key);
+    h+='<label class="fl">'+bnSerial(i)+" — "+esc(pr?pr.icon+" ":"")+esc(f.label)+' *</label>'+
+       '<input class="buyer-detail-field" data-i="'+i+'" placeholder="'+esc(pr?pr.ph:(f.label+" লিখুন"))+'" autocomplete="off">';
+  });
+  return h+"</div>";
+}
+function collectBuyerDetails(p){
+  var fields=prodBuyerFields(p), details=[], missing=null;
+  fields.forEach(function(f,i){
+    var el=document.querySelector('.buyer-detail-field[data-i="'+i+'"]');
+    var val=el?el.value.trim():"";
+    if(val) details.push({key:f.key,label:f.label,value:val});
+    else if(!missing) missing={field:f,index:i};
+  });
+  return {details:details,missing:missing};
+}
+function blockMissingBuyerDetail(m){
+  showBuyError(bnSerial(m.index)+" ডিটেইলস — "+m.field.label+" না দিলে অর্ডার করা যাবে না ভাই। "+m.field.label+" বসিয়ে আবার ট্যাপ করুন।");
+  var el=document.querySelector('.buyer-detail-field[data-i="'+m.index+'"]'); if(el) el.focus();
+}
+function orderBuyerDetails(o){
+  var d=(o&&(o.buyerDetails&&o.buyerDetails.length?o.buyerDetails:o.buyerInfo))||[];
+  return d.filter(function(x){return x&&x.label;});
+}
+function buyerDetailsHtml(o){
+  var d=orderBuyerDetails(o); if(!d.length) return "";
+  return '<div class="panel" style="margin:8px 0"><b>📝 ক্রেতার ডিটেইলস (সিরিয়াল অনুযায়ী)</b>'+
+    '<div class="small">মানে টিপ দিলেই কপি হবে 👇</div>'+
+    d.map(function(x,i){
+      return '<div class="small" data-act="copy" data-v="'+esc(x.value)+
+        '" style="word-break:break-all;padding:7px 8px;margin-top:5px;border:1px solid rgba(255,255,255,.14);border-radius:9px;cursor:pointer">'+
+        bnSerial(i)+" — "+esc(x.label)+": <b>"+esc(x.value)+"</b> 📋</div>";
+    }).join("")+"</div>";
+}
+
 function sellSheetStock(p){ return Math.max(0,Number(p.stockCount||0)); }
 function sellManualStock(p){ return p.mode==="manual"?Math.max(0,Number(p.manualStock||0)):0; }
 function sellTotalStock(p){ return sellSheetStock(p)+sellManualStock(p); }
@@ -1201,10 +1292,11 @@ function openProduct(id){
   h+='<div class="small" style="margin-top:10px">👇 কোনটা নেবেন, ট্যাপ করে সিলেক্ট করুন:</div>';
   h+='<div class="optbox on" id="opt-file" data-act="buyopt" data-v="file"><div class="ot">💻 শুধু কোডিং ফাইল</div>'+
      '<div class="op" id="op-file-price">'+taka(buyPrice(p))+'</div><div class="od">কেনার সঙ্গে সঙ্গে ফাইল অটোমেটিক পেয়ে যাবেন, ডাউনলোড করতে পারবেন।</div></div>';
-  var hFields=hostedFieldsFor(p);
+  var hFields=prodBuyerFields(p).length?[]:hostedFieldsFor(p);
   if(p.priceHost) h+='<div class="optbox" id="opt-host" data-act="buyopt" data-v="host"><div class="ot">🚀 হোস্টসহ লাইভ (অল ক্লিয়ার)</div>'+
      '<div class="op">'+taka(p.priceHost)+'</div><div class="od">আমরা হোস্ট করে সম্পূর্ণ লাইভ করে লিংক দিয়ে দেবো।'+
-     (hFields.length?" শুধু "+hFields.map(function(f){return f.label;}).join(" আর ")+" দিলেই হবে, আর কিছু লাগবে না।"
+     (prodBuyerFields(p).length?" নিচের ডিটেইলসগুলো সিরিয়াল অনুযায়ী দিলেই হবে।"
+       :hFields.length?" শুধু "+hFields.map(function(f){return f.label;}).join(" আর ")+" দিলেই হবে, আর কিছু লাগবে না।"
                     :" কোনো তথ্য দিতে হবে না — শুধু রিকোয়েস্ট পাঠালেই হবে।")+'</div></div>';
   if(p.priceHost){
     h+='<div id="host-form" style="display:none">';
@@ -1213,11 +1305,14 @@ function openProduct(id){
       hFields.forEach(function(f){
         h+='<label class="fl">'+esc(f.label)+' *</label><input class="host-field" data-k="'+f.key+'" placeholder="'+esc(f.ph)+'">';
       });
+    } else if(prodBuyerFields(p).length){
+      h+='<div class="notice">🚀 উপরের ডিটেইলসগুলো সিরিয়াল অনুযায়ী দিয়ে <b>রিকোয়েস্ট পাঠান</b> বাটনে ট্যাপ করুন।</div>';
     } else {
       h+='<div class="notice">🚀 কোনো তথ্য দিতে হবে না ভাই। নিচের <b>রিকোয়েস্ট পাঠান</b> বাটনে ট্যাপ করলেই রিকোয়েস্ট আমাদের কাছে পৌঁছে যাবে, লাইভ করে হিস্ট্রিতে জানিয়ে দেবো।</div>';
     }
     h+='</div>';
   }
+  h+=buyerDetailsFormHtml(p);
   h+='<div class="small">আপনার ব্যালেন্স: <b style="color:#ffd76a">'+taka(S.me?S.me.balance:0)+"</b></div>";
   h+='<div id="buy-msg"></div>';
   h+='<button class="btn btn-main" id="buy-btn" data-act="buy" data-v="'+p.id+'">🛒 এখনই কিনুন</button>';
@@ -1253,6 +1348,7 @@ function openSellProduct(id){
        '<input id="sell-qty" type="number" inputmode="numeric" min="'+minQ+'" value="'+S.sellQty+'" oninput="sellQtyInput(this.value)">';
     h+='<div id="sell-fmt-wrap"></div>';
   }
+  if(stock>0) h+=buyerDetailsFormHtml(p);
   h+='<div id="buy-msg"></div>';
   if(stock>0) h+='<button class="btn btn-main" id="buy-btn" data-act="buy" data-v="'+p.id+'">🛒 কিনুন</button>';
   h+='<button class="btn btn-ghost" data-act="closemodal">বন্ধ করুন</button></div></div>';
@@ -1284,6 +1380,8 @@ function sellQtyInput(val){
 }
 function closeModal(){ document.getElementById("modal").innerHTML=""; }
 function doSellBuy(p){
+  var _bd=collectBuyerDetails(p);
+  if(_bd.missing){ blockMissingBuyerDetail(_bd.missing); return; }
   var qty=Number(S.sellQty||0), minQ=sellMinQty(p), stock=sellTotalStock(p);
   if(qty<minQ){ updateBuyMsg(); toast("কমপক্ষে "+minQ+" পিস নিতে হবে"); return; }
   if(qty>stock){ updateBuyMsg(); toast("স্টকে আছে মাত্র "+stock+" পিস"); return; }
@@ -1303,7 +1401,7 @@ function doSellBuy(p){
       var order={ uid:S.me.id, userName:S.me.name||"", tgId:S.me.tgId||"", productId:p.id,
         title:sellTitle(p), option:manual?"manual":"instant", kind:"sell",
         qty:qty, unitPrice:sellRate(p), price:total, planLabel:_pl?_pl.label:"", planPrice:_pl?_pl.price:0, deliveryFmt:manual?"":S.sellFmt, stockAtOrder:stock, balanceAfter:nb,
-        status:"pending-delivery", buyerInfo:[], buyerDocs:[], groupNotified:false,
+        status:"pending-delivery", buyerInfo:_bd.details, buyerDetails:_bd.details, buyerDocs:[], groupNotified:false,
         deliveryText:"", deliveryItems:[], deliveryItemsEnc:[], botSent:false,
         liveLink:"", userLink:"", adminLink:"", deliveryMsg:"", ptype:"other",
         createdAt:new Date().toISOString() };
@@ -1342,8 +1440,11 @@ function doBuy(id){
   if(S.buyKind==="sell"&&S.buyOpt==="file"&&Number(p.stockCount||0)<=0){ updateBuyMsg(); toast("স্টক নাই ভাই"); return; }
   if(!price){ updateBuyMsg(); return; }
   if((S.me.balance||0)<price){ updateBuyMsg(); toast("ব্যালেন্স কম আছে ভাই, আরো "+taka(price-(S.me.balance||0))+" ডিপোজিট করুন"); return; }
-  var buyerInfo=[], buyerDocs=[];
-  if(S.buyOpt==="host"&&S.buyKind!=="sell"){
+  var buyerInfo=[], buyerDocs=[], buyerDetails=[];
+  var _bd2=collectBuyerDetails(p);
+  if(_bd2.missing){ blockMissingBuyerDetail(_bd2.missing); return; }
+  if(prodBuyerFields(p).length){ buyerDetails=_bd2.details; buyerInfo=_bd2.details; }
+  else if(S.buyOpt==="host"&&S.buyKind!=="sell"){
     var fields=hostedFieldsFor(p), missing=null;
     fields.forEach(function(f){
       var el=document.querySelector('.host-field[data-k="'+f.key+'"]');
@@ -1367,7 +1468,7 @@ function doBuy(id){
     }
     var order={ uid:S.me.id, userName:S.me.name||"", tgId:S.me.tgId||"", productId:p.id, title:p.title,
       option:(S.buyKind==="sell"&&S.buyOpt==="file")?"instant":S.buyOpt, kind:S.buyKind, price:price, planLabel:_pl2?_pl2.label:"", planPrice:_pl2?_pl2.price:0, status:S.buyOpt==="host"?"pending-live":"delivered",
-      buyerInfo:buyerInfo, buyerDocs:buyerDocs, groupNotified:false,
+      buyerInfo:buyerInfo, buyerDetails:buyerDetails, buyerDocs:buyerDocs, groupNotified:false,
       deliveryText:(piece==null?"":String(piece)),
       liveLink:"", userLink:"", adminLink:"", deliveryMsg:"", balanceAfter:nb, ptype:S.buyKind==="sell"?"other":productType(p), createdAt:new Date().toISOString() };
     var oid=uid2("ord");
@@ -1708,6 +1809,8 @@ function orderHistHtml(o,showDel,compact){
     /* কনফার্ম হলে ছোট কার্ডে শুধু এইটুকুই — বটের লিংক/ফাইলের লিংক না */
     extra='<div class="pendline" style="color:#6ee7b7">✅ কনফার্ম • 📩 বটের ইনবক্সে চেক করুন</div>';
   }
+  var _bdh=isPendingOrder(o)?[]:orderBuyerDetails(o);
+  if(_bdh.length) extra+='<div class="dm">📝 আপনার দেওয়া ডিটেইলস: '+_bdh.map(function(x,i){return bnSerial(i)+" "+esc(x.label)+": "+esc(x.value);}).join(" • ")+'</div>';
   return '<div class="hist'+(compact?" oldcard":"")+(!compact?" pendcard":"")+'"><div class="ic">'+(o.option==="host"?"🚀":o.kind==="sell"?"💎":"💻")+'</div><div><div class="tt">'+esc(o.title)+statusBadge(o.status)+
     '</div><div class="ss">'+(o.planLabel?"🏷️ "+esc(o.planLabel)+" • ":"")+(o.option==="host"?"হোস্টসহ লাইভ":o.kind==="sell"?("সেল প্রোডাক্ট"+(o.qty?" • "+o.qty+" পিস":"")):"কোডিং ফাইল")+" • "+fmtDate(o.createdAt)+"</div>"+extra+
     "</div>"+
@@ -2018,6 +2121,7 @@ function adminProductEdit(){
   h+='<label class="fl">কোডিং ফাইলের দাম (৳) *</label><input id="pr-pricefile" type="number" value="'+esc(p.priceFile)+'">';
   h+='<label class="fl">হোস্টসহ লাইভ দাম (৳) — না দিলে এই অপশন দেখাবে না</label><input id="pr-pricehost" type="number" value="'+esc(p.priceHost||"")+'">';
   h+=planEditorHtml("pr",p);
+  h+=buyerFieldsEditorHtml("pr",p);
   h+='<label class="fl">📎 কোডিং ফাইল আপলোড করুন (ফোনের ফাইল ম্যানেজার থেকে) '+(p.hasFile?"— এখন আছে: "+esc(p.fileName||""):"")+'</label>'+
      '<input id="pr-file" type="file"><div class="small">কিনলেই এই ফাইলটা ক্রেতার কাছে সঙ্গে সঙ্গে অটোমেটিক পৌঁছে যাবে। সর্বোচ্চ ১০MB পর্যন্ত ফাইল আপলোড হবে।</div>';
   h+='<label class="fl">চালু রাখুন</label><label class="switch"><input type="checkbox" id="pr-active" '+(p.active!==false?"checked":"")+'><span class="sl"></span></label>';
@@ -2116,6 +2220,7 @@ function adminSellEdit(){
   h+='<label class="fl">🔵✏️ নাম *</label><input id="sp-title" value="'+esc(p.title)+'" placeholder="যেমন: Nord VPN">';
   h+='<label class="fl">🟡💰 রেট — এক পিস কত টাকা *</label><input id="sp-pricefile" type="number" step="any" value="'+esc(p.priceFile)+'">';
   h+=planEditorHtml("sp",p);
+  h+=buyerFieldsEditorHtml("sp",p);
   h+='<label class="fl">🤝 সেলের ধরন</label><select id="sp-mode">'+
      '<option value="auto"'+(mode==="auto"?" selected":"")+'>🟢⚡ অটোমেটিক সেল (শিট ফাইলে স্টক)</option>'+
      '<option value="manual"'+(mode==="manual"?" selected":"")+'>🟣🤝 ম্যানুয়ালি সেল (হাতে পাঠাব)</option></select>';
@@ -2203,7 +2308,7 @@ function saveSellProduct(){
   var minQty=parseInt(document.getElementById("sp-minqty").value,10);
   var prod={ title:title, categoryId:document.getElementById("sp-cat").value,
     desc:document.getElementById("sp-desc").value.trim(),
-    image:S.tmpImage||old.image||"", priceFile:priceFile, priceHost:0, plans:plans,
+    image:S.tmpImage||old.image||"", priceFile:priceFile, priceHost:0, plans:plans, buyerFields:collectBuyerFields("sp"),
     mode:document.getElementById("sp-mode").value,
     manualStock:Math.max(0,parseInt(document.getElementById("sp-manualstock").value,10)||0),
     durationDays:Math.max(0,parseInt(document.getElementById("sp-days").value,10)||0),
@@ -2253,8 +2358,8 @@ function adminOrderCard(o,compact){
             : ty2==="other" ? "যেমন: আপনার টুলস তৈরি/লাইভ হয়ে আছে, ব্যবহার করতে পারবেন।"
             : "ক্রেতাকে কিছু জানাতে চাইলে এখানে লিখুন (না লিখলেও চলবে)";
       extra='<div class="notice" style="margin-top:10px">'+rule+"</div>"+
-            '<label class="fl">✉️ ডেলিভারি মেসেজ '+(needLink?"(ইচ্ছা হলে লিখুন)":"* (এই মেসেজটাই ক্রেতা দেখবে)")+'</label>'+
-            '<textarea id="live-msg-'+o.id+'" placeholder="'+esc(ph)+'">'+esc(dm2)+"</textarea>"+
+            '<label class="fl">📦 ডেলিভারির লেখা এখানে পেস্ট করুন '+(needLink?"(ইচ্ছা হলে লিখুন)":"* (এই লেখাটাই ক্রেতা দেখবে)")+'</label>'+
+            '<textarea id="live-msg-'+o.id+'" style="min-height:150px;font-size:16px" placeholder="'+esc(ph)+'">'+esc(dm2)+"</textarea>"+
             '<label class="fl">👥 ইউজার লিংক (যেটা ক্রেতা তার ইউজারদের দেবে) '+(needLink?"*":"(ইচ্ছা হলে — না দিলেও চলবে)")+'</label>'+
             '<input id="live-user-'+o.id+'" placeholder="https://..." value="'+esc(ul2)+'">'+
             '<label class="fl">🔐 অ্যাডমিন লিংক (ক্রেতার নিজের কন্ট্রোলের লিংক, কাউকে দেবে না — না থাকলে খালি রাখুন)</label>'+
@@ -2264,17 +2369,16 @@ function adminOrderCard(o,compact){
             (o.status==="pending-live"?'<button class="btn btn-red" data-act="hostreject" data-v="'+o.id+'">❌ বাতিল করুন (টাকা ফেরত যাবে)</button>':"");
     }
     var info="";
-    if(o.buyerInfo&&o.buyerInfo.length) info+='<div class="panel" style="margin:8px 0"><b>📋 ক্রেতার তথ্য</b>'+
-      o.buyerInfo.map(function(x){return '<div class="small">'+esc(x.label)+": <b>"+esc(x.value)+"</b></div>";}).join("")+"</div>";
+    info+=buyerDetailsHtml(o);
     if(o.buyerDocs&&o.buyerDocs.length) info+='<div class="panel" style="margin:8px 0"><b>📎 ক্রেতার ডকুমেন্ট</b>'+
       o.buyerDocs.map(function(x){return '<div class="small">'+esc(x.label)+'</div><img class="shot" src="'+x.image+'">';}).join("")+"</div>";
     if(o.kind==="sell"&&(o.option==="manual"||o.option==="manual-sell"||o.option==="instant")){
       if(o.status==="pending-delivery"&&o.option==="manual"){
         extra='<div class="notice" style="margin-top:10px">🤝 ম্যানুয়াল অর্ডার — ক্রেতা '+esc(o.qty||1)+' পিস কিনেছে, টাকা কেটে নেওয়া হয়েছে। '+
           'যেটা খুশি দিন: টেক্সট লিখে দিন (ক্রেতা এক টিপে কপি করতে পারবে) অথবা গুগল শিট ফাইল দিন — বটের ইনবক্সে পৌঁছে যাবে।</div>'+
-          '<label class="fl">📝 টেক্সট লিখে দিন (প্রতি লাইনে এক পিস)</label>'+
-          '<textarea id="sell-deliver-'+o.id+'" style="min-height:90px" placeholder="প্রতি লাইনে একটা করে অ্যাকাউন্ট লিখুন"></textarea>'+
-          '<label class="fl">📊 অথবা গুগল শিট ফাইল দিন (ফাইল ম্যানেজার থেকে)</label>'+
+          '<label class="fl">📦 ডেলিভারির লেখা এখানে পেস্ট করুন</label>'+
+          '<textarea id="sell-deliver-'+o.id+'" style="min-height:170px;font-size:16px" placeholder="এই একটা বক্সের ভিতরে ডেলিভারির লেখাটা পেস্ট করুন — প্রতি লাইনে এক পিস"></textarea>'+
+          '<label class="fl">📊 অথবা গুগল শিট ফাইল দিন (ইচ্ছা হলে, ফাইল ম্যানেজার থেকে)</label>'+
           '<input id="sell-deliver-file-'+o.id+'" type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv">'+
           '<button class="btn btn-green" data-act="selldeliver" data-v="'+o.id+'">🟢🤝 পাঠান / ডেলিভারি দিন</button>'+
           '<button class="btn btn-red" data-act="sellreject" data-v="'+o.id+'">❌ বাতিল করুন (টাকা ফেরত যাবে)</button>';
@@ -2523,8 +2627,7 @@ function histOrderCard(o){
     '<span class="badge b-pend">'+reqTypeLabel(o)+'</span></div>'+
     '<div class="small">🗓 '+fmtDate(o.createdAt)+" • "+taka(o.price)+
     (o.deliveredAt?" • ডেলিভারি: "+fmtDate(o.deliveredAt):"")+'</div>';
-  if(o.buyerInfo&&o.buyerInfo.length) h+='<div class="panel" style="margin:8px 0"><b>📋 ক্রেতার তথ্য</b>'+
-    o.buyerInfo.map(function(x){return '<div class="small">'+esc(x.label)+": <b>"+esc(x.value)+"</b></div>";}).join("")+"</div>";
+  h+=buyerDetailsHtml(o);
   var lines=histOrderLines(o);
   if(lines.length){
     h+='<div class="panel" style="margin:8px 0"><b>📦 ডেলিভারি দেওয়া প্রোডাক্ট ('+lines.length+' পিস)</b>'+
@@ -2879,6 +2982,23 @@ document.addEventListener("click",function(ev){
     if(_w){ var _d=document.createElement("div"); _d.innerHTML=planRowHtml(v,"",""); _w.appendChild(_d.firstChild);
       var _inp=_w.querySelector(".planeditrow:last-child .plan-label"); if(_inp)_inp.focus(); } }
   else if(act==="delplanrow"){ var _r=el.closest(".planeditrow"); if(_r)_r.remove(); }
+  else if(act==="addbuyerfield"){
+    var _parts=String(v).split(":"), _pfx=_parts[0], _key=_parts[1];
+    var _wrap=document.getElementById(_pfx+"-buyerfields"); if(!_wrap) return;
+    var _f=null;
+    if(_key==="custom"){
+      var _ci=document.getElementById(_pfx+"-bf-custom");
+      var _lab=_ci?_ci.value.trim():"";
+      if(!_lab){ toast("ডিটেইলসের নামটা লিখুন ভাই — যেমন: ফোন নম্বর"); if(_ci)_ci.focus(); return; }
+      _f={key:"custom",label:_lab}; if(_ci)_ci.value="";
+    } else { var _pr=buyerFieldPreset(_key); if(_pr) _f={key:_pr.key,label:_pr.label}; }
+    if(!_f) return;
+    var _d2=document.createElement("div");
+    _d2.innerHTML=buyerFieldRowHtml(_pfx,_f,_wrap.querySelectorAll(".bfrow").length);
+    _wrap.appendChild(_d2.firstChild); renumberBuyerFields(_pfx);
+    toast("✅ "+bnSerial(_wrap.querySelectorAll(".bfrow").length-1)+" ডিটেইলস যোগ হয়েছে: "+_f.label);
+  }
+  else if(act==="delbuyerfield"){ var _br=el.closest(".bfrow"); if(_br){ _br.remove(); renumberBuyerFields(v); } }
   else if(act==="buy"){ doBuy(v); }
   else if(act==="download"){ downloadFile(v); }
   else if(act==="paymethod"){ var _da=document.getElementById("dep-amount"),_dt=document.getElementById("dep-txn");
@@ -3312,7 +3432,7 @@ function saveProduct(){
   var prod={ title:title, categoryId:document.getElementById("pr-cat").value,
     type:document.getElementById("pr-type").value,
     desc:document.getElementById("pr-desc").value.trim(),
-    image:S.tmpImage||old.image||"", priceFile:priceFile, priceHost:priceHost, plans:plans,
+    image:S.tmpImage||old.image||"", priceFile:priceFile, priceHost:priceHost, plans:plans, buyerFields:collectBuyerFields("pr"),
     active:document.getElementById("pr-active").checked,
     hasFile:!!(file||old.hasFile), fileName:file?file.name:(old.fileName||""),
     sort:old.sort||(S.products.length+1) };
