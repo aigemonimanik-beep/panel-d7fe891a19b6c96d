@@ -1153,7 +1153,7 @@ function updateBuyMsg(){
   var p=buyProductObj(); if(p) refreshPlanUi(p);
   var box=document.getElementById("buy-msg"); if(!p||!box) return;
   var price=buyPrice(p), bal=Number(S.me?S.me.balance||0:0), short=Math.max(0,Math.round((price-bal)*100)/100);
-  var depBtn=document.getElementById("buy-deposit-btn");
+  var depBtn=document.getElementById("buy-deposit-btn"); box.style.display="";
   if(S.buyKind==="sell"&&sellTotalStock(p)<=0){
     box.className="buymsg warn";
     box.innerHTML="😔 <b>দুঃখিত, এই অ্যাকাউন্টের স্টক শেষ।</b> স্টক আসলে আবার দেখুন।";
@@ -1179,12 +1179,7 @@ function updateBuyMsg(){
     if(depBtn){ depBtn.style.display="block"; depBtn.textContent="💰 আরো "+taka(short)+" ডিপোজিট করুন"; }
     S.depPrefill=short;
   } else {
-    box.className="buymsg ok";
-    box.innerHTML="✅ ব্যালেন্স যথেষ্ট আছে। মোট দাম: <b>"+taka(price)+"</b> • আপনার ব্যালেন্স: <b>"+taka(bal)+"</b>"+
-      (S.buyKind==="sell"?("<br>কেনার পর ব্যালেন্স থাকবে: <b>"+taka(Math.max(0,bal-price))+"</b>"+
-        (sellIsManual(p,Number(S.sellQty||1))?"<br>🤝 কিনলে অ্যাডমিন নিজে হাতে অ্যাকাউন্ট পাঠিয়ে দিবেন।"
-          :"<br>"+(S.sellFmt==="text"?"📝 টেক্সট আকারে":"📊 গুগল শিট ফাইলে")+" ডেলিভারি বটের ইনবক্সে যাবে।")):"")+
-      "<br>নিচের বাটনে ট্যাপ করুন।";
+    box.className=""; box.innerHTML=""; box.style.display="none";
     if(depBtn) depBtn.style.display="none";
     S.depPrefill=0;
   }
