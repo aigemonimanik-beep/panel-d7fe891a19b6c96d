@@ -1837,8 +1837,7 @@ function renderAdmin(){
        '<div class="stat"><div class="v">'+taka(totalBal)+'</div><div class="l">ইউজারদের মোট ব্যালেন্স</div></div>'+
        '<div class="stat"><div class="v">'+S.orders.length+'</div><div class="l">মোট অর্ডার</div></div>'+
        '<div class="stat"><div class="v">'+taka(totalSales)+'</div><div class="l">মোট বিক্রি</div></div></div>';
-    if(S.watcher) h+='<div class="notice">🤖 অটো-ডিপোজিট সিস্টেম: '+(S.watcher.alive?"✅ চালু আছে":"⚠️ বন্ধ আছে")+
-      (S.watcher.lastBeat?" • শেষ চেক: "+fmtDate(S.watcher.lastBeat):"")+"</div>";
+    h+='<div class="notice">🤖 '+autoStatusLine()+"</div>";
     var pd=pendingDeps().length;
     var items=[["users","👥","ইউজার",vuMenu.length],
       ["userhistory","🔎","ইউজার হিস্ট্রি (আইডি দিয়ে)",0],
@@ -1889,6 +1888,11 @@ function depRow(d,actions,showDel){
     '<div class="rowbtns"><button class="btn btn-green" data-act="depapprove" data-v="'+d.id+'">✅ অ্যাপ্রুভ</button>'+
     '<button class="btn btn-red" data-act="depreject" data-v="'+d.id+'">❌ রিজেক্ট</button></div>';
   return h+"</div>";
+}
+function autoStatusLine(){
+  if(!S.settings.autoDeposit) return "🔴 অটো-ডিপোজিট: অফ আছে (আপনি বন্ধ রেখেছেন)";
+  if(S.watcher&&S.watcher.alive) return "🟢 অটো-ডিপোজিট: চালু আছে"+(S.watcher.lastBeat?" • শেষ চেক: "+fmtDate(S.watcher.lastBeat):"");
+  return "⚠️ অটো-ডিপোজিট: অন আছে কিন্তু সিস্টেম আটকে/বন্ধ আছে"+(S.watcher&&S.watcher.lastBeat?" • শেষ চেক: "+fmtDate(S.watcher.lastBeat):"");
 }
 function autoDepositBtn(){
   var on=!!S.settings.autoDeposit;
@@ -2738,8 +2742,7 @@ function adminSettings(){
   h+='<label class="fl">🤖 অটো-ডিপোজিট অন / অফ (বিকাশ/নগদ SMS মিললে নিজে নিজে অ্যাপ্রুভ; অফ থাকলে আপনি নিজে হাতে কনফার্ম করবেন)</label>'+autoDepositBtn();
   h+='<label class="fl">⏰ অটো বাতিলের সময় (মিনিট)</label><input id="set-autoreject" type="number" min="0" value="'+esc(st.autoRejectMinutes||0)+'">'+
      '<div class="small" style="margin-top:5px">কত মিনিট পর SMS-এর সাথে মিল না পেলে পেন্ডিং ডিপোজিট অটো বাতিল হবে। <b>0 = অটো বাতিল বন্ধ</b> — পেন্ডিং থাকবে, আপনি নিজে অ্যাপ্রুভ/রিজেক্ট করবেন। মিল পেলে আগেই অটো অ্যাপ্রুভ হয়ে যাবে, বাতিল হবে না।</div>';
-  if(S.watcher) h+='<div class="small" style="margin-top:8px">SMS সিস্টেম: '+(S.watcher.alive?"✅ চালু":"⚠️ বন্ধ")+
-     (S.watcher.lastBeat?" • শেষ চেক "+fmtDate(S.watcher.lastBeat):"")+"</div>";
+  h+='<div class="small" style="margin-top:8px">🤖 '+autoStatusLine()+"</div>";
   h+='<button class="btn btn-main" data-act="savesettings">💾 সেটিংস সেভ করুন</button></div>';
   return h;
 }
