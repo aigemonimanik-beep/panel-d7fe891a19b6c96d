@@ -206,7 +206,7 @@ textarea{min-height:74px;resize:vertical}
 .idcard .vbadge{width:22px;height:22px;font-size:13px}
 .idcard .idmeta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px;color:#e6e2ff;margin-top:3px}
 .idcard .idmeta .chip{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:1px 9px;font-weight:600}
-.idcard .idver{font-size:12px;font-weight:700;color:#fca5a5;display:inline-flex;align-items:center;gap:4px}
+.balchip{background:linear-gradient(90deg,#f59e0b,#ec4899,#8b5cf6,#06b6d4,#22c55e,#f59e0b);background-size:300% auto;color:#fff!important;border:1.5px solid rgba(255,255,255,.75)!important;font-weight:900!important;font-size:13.5px!important;padding:3px 13px!important;box-shadow:0 0 14px rgba(236,72,153,.75),0 0 26px rgba(34,197,94,.45);animation:balshine 2.2s linear infinite;text-shadow:0 1px 3px rgba(0,0,0,.55)} @keyframes balshine{to{background-position:300% center}} .idcard .idver{font-size:12px;font-weight:700;color:#fca5a5;display:inline-flex;align-items:center;gap:4px}
 .balance-card .who{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:14px}
 .profhead{flex-direction:column;text-align:center;justify-content:center}
 .profhead .pn{justify-content:center;flex-wrap:wrap;font-size:20px}
@@ -239,6 +239,7 @@ textarea{min-height:74px;resize:vertical}
 <div class="sbar"><i></i></div>
 <div class="sdots">লোড হচ্ছে<b>.</b><b>.</b><b>.</b></div>
 </div></div>
+<script>try{fetch("https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs?select=data&collection=eq.devstore_settings&id=eq.main",{headers:{"apikey":"sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE","Authorization":"Bearer sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE"}}).then(function(r){return r.json()}).then(function(rows){var d=rows&&rows[0]&&rows[0].data;if(!d)return;if(d.logo){var el=document.getElementById("splash-logo");if(el)el.innerHTML='<img src="'+String(d.logo).replace(/"/g,"")+'">';try{localStorage.setItem("devstore_splash_logo",d.logo)}catch(e){}}if(d.appName){var n=document.getElementById("splash-name");if(n)n.textContent=d.appName;}}).catch(function(){});}catch(e){}</script>
 <script>try{var _sn=localStorage.getItem("devstore_splash_name");if(_sn&&_sn!=="ডেভেলপার স্টোর")document.getElementById("splash-name").textContent=_sn;var _st=localStorage.getItem("devstore_splash_title");if(_st)document.getElementById("splash-tag").textContent=_st;var _sl=localStorage.getItem("devstore_splash_logo");if(_sl)document.getElementById("splash-logo").innerHTML='<img src="'+_sl.replace(/"/g,"")+'">';}catch(e){}</script>
 <div id="nav"></div>
 <div id="modal"></div>
@@ -719,8 +720,7 @@ function loadAllFull(){
     document.title=S.settings.appName||"ডেভেলপার স্টোর";
     try{localStorage.removeItem("devstore_ads_cache");sessionStorage.removeItem("devstore_entry_ad_done");}catch(e){}
     try{localStorage.setItem("devstore_splash_name",S.settings.appName||"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞");localStorage.setItem("devstore_splash_title","ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে");
-      if(S.settings.logo&&S.settings.logo.length<120000)localStorage.setItem("devstore_splash_logo",S.settings.logo);
-      else localStorage.removeItem("devstore_splash_logo");}catch(e){} saveCache();
+      try{if(S.settings.logo)localStorage.setItem("devstore_splash_logo",S.settings.logo);else localStorage.removeItem("devstore_splash_logo");}catch(e2){}}catch(e){} saveCache();
   });
 }
 function refreshMe(){ if(S.me) return fsGet(C.users,S.me.id).then(function(u){ if(u) S.me=u; }); return Promise.resolve(); }
@@ -739,7 +739,7 @@ function profChip(){
   if(me.username) meta+='<span class="chip">@'+esc(me.username)+"</span>";
   return '<div class="idcard" data-act="nav" data-v="profile"><div class="idava">'+ava+"</div>"+
     '<div class="idbody"><div class="idname">'+nameWithBadge(me)+"</div>"+
-    '<div class="idmeta">'+meta+'<span class="chip" style="background:rgba(255,215,106,.22);border-color:rgba(255,215,106,.6);color:#ffd76a">💰 ব্যালেন্স: '+taka(me.balance||0)+'</span>'+
+    '<div class="idmeta">'+meta+'<span class="chip balchip">💰 Balance: '+taka(me.balance||0)+'</span>'+
     ((me.tgId||me.photo)?'<span class="idver">'+vbadge()+" ভেরিফাইড অ্যাকাউন্ট</span>":"")+
     voicePlayerHtml(VOICE_FILES[S.page]?S.page:"home")+"</div></div></div>";
 }
@@ -759,7 +759,7 @@ function payClosedText(m){
 function topbar(){
   var st=S.settings;
   return offlineBanner()+'<div class="topbar"><div class="logo">'+(st.logo?'<img src="'+st.logo+'">':"🛍️")+'</div>'+
-    '<div><div class="appname">'+esc(st.appName)+'</div><div class="subtitle">'+esc(st.title||"")+"</div></div></div>"+noticeHtml()+(profChip()||(IS_ADMIN?"":'<div style="margin:0 0 8px">'+voicePlayerHtml(VOICE_FILES[S.page]?S.page:"home")+"</div>"));
+    '<div><div class="appname">'+esc(st.appName)+'</div><div class="subtitle">'+esc(st.title||"")+"</div></div></div>"+((!IS_ADMIN&&S.page==="home")?noticeHtml():"")+(((S.page==="home"||S.page==="profile")?profChip():"")||(IS_ADMIN?"":'<div style="margin:0 0 8px">'+voicePlayerHtml(VOICE_FILES[S.page]?S.page:"home")+"</div>"));
 }
 function renderNav(){
   if(IS_ADMIN){ document.getElementById("nav").innerHTML=""; return; }
@@ -2724,6 +2724,8 @@ function adminSettings(){
      (st.noticeCover?'<img class="shot" src="'+st.noticeCover+'">'+
        '<label class="fl"><input type="checkbox" id="set-notice-cover-remove" style="width:auto"> কভার ফটো সরিয়ে ফেলুন</label>':"")+
      '<div class="small" style="margin-top:5px">নোটিশ লিখে চালু রেখে নিচের 💾 সেটিংস সেভ করুন বাটনে ট্যাপ করলেই ইউজাররা মিনি অ্যাপে প্রোফাইলের উপরে নোটিশটা দেখতে পাবে। বন্ধ করলে বা লেখা খালি রাখলে নোটিশ দেখাবে না। যেকোনো সময় বদলাতে পারবেন।</div>';
+  h+='<label class="fl">👋 বটের /start ওয়েলকাম নোটিশ (ইউজার /start দিলেই বটে এই লেখা যাবে)</label><textarea id="set-welcome" placeholder="খালি রাখলে স্টকে থাকা প্রোডাক্টের নামসহ নিজে নিজে ওয়েলকাম যাবে">'+esc(st.welcomeText||"")+"</textarea>"+
+     '<div class="small" style="margin-top:5px"><b>খালি রাখলে</b> স্বাগতম জানিয়ে স্টকে থাকা প্রোডাক্টের <b>শুধু নাম</b> নিজে নিজে লিখে যাবে (স্টক কতগুলো আছে তা লেখা হবে না)। নিজে লিখতে চাইলে এখানে লিখুন; লেখার ভিতরে <b>{name}</b> লিখলে দোকানের নাম আর <b>{products}</b> লিখলে স্টকের প্রোডাক্টের নামের তালিকা বসবে। লিখে নিচের 💾 সেটিংস সেভ করুন চাপুন।</div>';
   h+='<label class="fl">সাপোর্ট লিংক (টেলিগ্রাম)</label><input id="set-support" value="'+esc(st.supportLink||"")+'">';
   h+='<label class="fl">🎧 সাপোর্টের লেখা (ইউজারদের সাপোর্ট পেজে দেখাবে)</label><textarea id="set-support-text">'+esc(st.supportText||DEFAULT_SETTINGS.supportText)+"</textarea>";
   h+='<label class="fl">📢 টেলিগ্রাম চ্যানেলের লিংক (সাপোর্ট পেজে সাপোর্ট আইডির নিচে দেখাবে)</label><input id="set-channel" placeholder="যেমন: https://t.me/YourChannel" value="'+esc(st.channelLink||"")+'">'+
@@ -3264,6 +3266,7 @@ function saveSettings(){
       noticeOn:document.getElementById("set-notice-on").checked,
       noticeCover:noticeCover,
       depositOn:document.getElementById("set-deposit-on").checked,
+      welcomeText:document.getElementById("set-welcome").value.trim(),
       supportLink:document.getElementById("set-support").value.trim(),
       supportText:document.getElementById("set-support-text").value.trim(),
       minDeposit:(function(){var v=parseFloat(document.getElementById("set-mindep").value);return isNaN(v)?50:Math.max(0,v);})(),
