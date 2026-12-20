@@ -85,7 +85,7 @@ textarea{min-height:74px;resize:vertical}
 .b-ok{background:rgba(16,185,129,.22);color:#6ee7b7}.b-pend{background:rgba(245,158,11,.22);color:#fcd34d}.b-rej{background:rgba(239,68,68,.22);color:#fca5a5}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;background:#221a4d;border:1px solid rgba(255,215,106,.5);color:#fff;border-radius:14px;padding:12px 18px;font-size:14.5px;font-weight:600;z-index:99;max-width:92vw;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .modalbg{position:fixed;inset:0;background:rgba(5,3,20,.78);z-index:80;display:flex;align-items:flex-end;justify-content:center}
-.modal{background:#1d1747;border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px}
+.modal{position:relative;background:#1d1747;border-radius:22px 22px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:18px} .modal-close{position:absolute;top:10px;right:10px;z-index:5;width:40px;height:40px;border:none;border-radius:50%;background:rgba(10,6,35,.72);color:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.45)} .modal-close:active{transform:scale(.94)}
 .modal .thumb{height:170px;font-size:64px}
 .optbox{border:2px solid rgba(255,255,255,.16);border-radius:16px;padding:13px;margin:10px 0;cursor:pointer;position:relative}
 .optbox.on{border-color:#f59e0b;background:rgba(245,158,11,.16);box-shadow:0 0 0 2px rgba(245,158,11,.35)}
@@ -803,13 +803,13 @@ function plansHtml(p){
 function planEditorHtml(prefix,p){
   var pls=prodPlans(p);
   var rows=pls.map(function(x){return planRowHtml(prefix,x.label,x.price);}).join("");
-  return '<label class="fl">🏷️ প্ল্যান (ইচ্ছা হলে — যেমন: ১ দিন ৳20, ২ দিন ৳50, 1 Months ৳60)</label>'+
+  return '<label class="fl">🏷️ প্ল্যান (ইচ্ছা হলে — যেমন: ১ দিন ৳20, ২ দিন ৳50, 1 Months ৳60, ১২ বছর ৳5000 — যা খুশি লিখুন)</label>'+
     '<div class="small">প্ল্যান যোগ করলে ইউজার প্ল্যান বেছে কিনবে, টিপ দিলেই ওই প্ল্যানের দাম আসবে। প্ল্যান না দিলে আগের দামেই বিক্রি হবে।</div>'+
     '<div id="'+prefix+'-plans">'+rows+'</div>'+
     '<button class="btn btn-blue" data-act="addplanrow" data-v="'+prefix+'">➕ প্ল্যান যোগ করুন</button>';
 }
 function planRowHtml(prefix,label,price){
-  return '<div class="planeditrow"><input class="plan-label" placeholder="প্ল্যানের নাম (যেমন: ১ দিন)" value="'+esc(label||"")+'">'+
+  return '<div class="planeditrow"><input class="plan-label" placeholder="প্ল্যানের নাম — যা খুশি লিখুন (যেমন: ১ দিন / ১২ বছর)" value="'+esc(label||"")+'">'+
     '<input class="plan-price" type="number" step="any" placeholder="দাম ৳" value="'+esc(price==null?"":price)+'">'+
     '<button class="copybtn" style="background:#ef4444;color:#fff" data-act="delplanrow">🗑</button></div>';
 }
@@ -1197,7 +1197,7 @@ function showBuyError(msg){
 function openProduct(id){
   var p=S.products.filter(function(x){return x.id===id;})[0]; if(!p) return;
   S.buyOpt="file"; S.buyId=id; S.buyKind="dev"; S.buyPlanIdx=0;
-  var h='<div class="modalbg" data-act="closemodalbg"><div class="modal">';
+  var h='<div class="modalbg" data-act="closemodalbg"><div class="modal"><button class="modal-close" data-act="closemodal" aria-label="বন্ধ করুন / ফিরে যান" title="বন্ধ করুন">✕</button>';
   h+='<div class="thumb">'+(p.image?'<img src="'+p.image+'">':catIcon(p.categoryId))+"</div>";
   h+='<div style="font-size:19px;font-weight:700">'+esc(p.title)+'<span id="plan-badge"></span></div><div class="small">'+esc(catName(p.categoryId))+"</div>";
   h+='<div class="bigprice" id="plan-price"></div>';
@@ -1236,7 +1236,7 @@ function openSellProduct(id){
   var stock=sellTotalStock(p), canTake=sellCanTake(p), minQ=sellMinQty(p);
   S.sellQty=Math.max(minQ,1);
   var bal=Number(S.me?S.me.balance||0:0);
-  var h='<div class="modalbg" data-act="closemodalbg"><div class="modal">';
+  var h='<div class="modalbg" data-act="closemodalbg"><div class="modal"><button class="modal-close" data-act="closemodal" aria-label="বন্ধ করুন / ফিরে যান" title="বন্ধ করুন">✕</button>';
   h+='<div class="thumb">'+(p.image?'<img src="'+p.image+'">':sellCatIcon(p.categoryId))+"</div>";
   h+='<div style="font-size:19px;font-weight:700">💎 '+esc(sellTitle(p))+'<span id="plan-badge"></span></div><div class="small">📁 '+esc(sellCatName(p.categoryId))+"</div>";
   h+='<div class="bigprice" id="plan-price"></div>';
