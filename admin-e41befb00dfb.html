@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>ডেভেলপার স্টোর</title>
+<title>𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -234,12 +234,12 @@ textarea{min-height:74px;resize:vertical}
 <div class="wrap" id="app"><div class="splash">
 <span class="spark" style="top:16%;left:13%">✨</span><span class="spark" style="top:22%;right:14%;animation-delay:.5s">💎</span><span class="spark" style="bottom:24%;left:17%;animation-delay:1s">⭐</span><span class="spark" style="bottom:18%;right:12%;animation-delay:1.4s">✨</span>
 <div class="slogo" id="splash-logo">🛍️</div>
-<div class="sname" id="splash-name">ডেভেলপার স্টোর</div>
-<div class="stag">ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • টুলস</div>
+<div class="sname" id="splash-name">𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞</div>
+<div class="stag" id="splash-tag">ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে</div>
 <div class="sbar"><i></i></div>
 <div class="sdots">লোড হচ্ছে<b>.</b><b>.</b><b>.</b></div>
 </div></div>
-<script>try{var _sn=localStorage.getItem("devstore_splash_name");if(_sn)document.getElementById("splash-name").textContent=_sn;var _sl=localStorage.getItem("devstore_splash_logo");if(_sl)document.getElementById("splash-logo").innerHTML='<img src="'+_sl.replace(/"/g,"")+'">';}catch(e){}</script>
+<script>try{var _sn=localStorage.getItem("devstore_splash_name");if(_sn&&_sn!=="ডেভেলপার স্টোর")document.getElementById("splash-name").textContent=_sn;var _st=localStorage.getItem("devstore_splash_title");if(_st)document.getElementById("splash-tag").textContent=_st;var _sl=localStorage.getItem("devstore_splash_logo");if(_sl)document.getElementById("splash-logo").innerHTML='<img src="'+_sl.replace(/"/g,"")+'">';}catch(e){}</script>
 <div id="nav"></div>
 <div id="modal"></div>
 <div id="toast"></div>
@@ -254,7 +254,7 @@ var C = { settings:"devstore_settings", cats:"devstore_categories", products:"de
 var S = { settings:{}, cats:[], products:[], payments:[], users:[], deposits:[], orders:[],
   sellCats:[], sellProducts:[], sellCatFilter:"all", sellEditId:null, sellStockFor:null, sellStockPieces:null, buyKind:"dev", sellQty:1, sellFmt:"sheet", sellNewMode:"auto",
   me:null, page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
-var DEFAULT_SETTINGS = { appName:"ডেভেলপার স্টোর", logo:"", title:"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • টুলস",
+var DEFAULT_SETTINGS = { appName:"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞", logo:"", title:"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে",
   notice:"", noticeOn:true, noticeCover:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
   supportText:"যেকোনো সমস্যা বা প্রশ্ন থাকলে সরাসরি আমাদের টেলিগ্রামে মেসেজ করুন। ডিপোজিট বা কেনাকাটা নিয়ে সমস্যা হলে TrxID / অর্ডারের তথ্য দিয়ে জানাবেন।",
   autoDeposit:true, minDeposit:50, autoRejectMinutes:0, channelLink:"" };
@@ -718,7 +718,7 @@ function loadAllFull(){
     S.sellProducts=(r[10]||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
     document.title=S.settings.appName||"ডেভেলপার স্টোর";
     try{localStorage.removeItem("devstore_ads_cache");sessionStorage.removeItem("devstore_entry_ad_done");}catch(e){}
-    try{localStorage.setItem("devstore_splash_name",S.settings.appName||"ডেভেলপার স্টোর");
+    try{localStorage.setItem("devstore_splash_name",S.settings.appName||"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞");localStorage.setItem("devstore_splash_title","ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে");
       if(S.settings.logo&&S.settings.logo.length<120000)localStorage.setItem("devstore_splash_logo",S.settings.logo);
       else localStorage.removeItem("devstore_splash_logo");}catch(e){} saveCache();
   });
@@ -739,7 +739,7 @@ function profChip(){
   if(me.username) meta+='<span class="chip">@'+esc(me.username)+"</span>";
   return '<div class="idcard" data-act="nav" data-v="profile"><div class="idava">'+ava+"</div>"+
     '<div class="idbody"><div class="idname">'+nameWithBadge(me)+"</div>"+
-    '<div class="idmeta">'+meta+
+    '<div class="idmeta">'+meta+'<span class="chip" style="background:rgba(255,215,106,.22);border-color:rgba(255,215,106,.6);color:#ffd76a">💰 ব্যালেন্স: '+taka(me.balance||0)+'</span>'+
     ((me.tgId||me.photo)?'<span class="idver">'+vbadge()+" ভেরিফাইড অ্যাকাউন্ট</span>":"")+
     voicePlayerHtml(VOICE_FILES[S.page]?S.page:"home")+"</div></div></div>";
 }
@@ -1011,17 +1011,14 @@ function splashHtml(){
   '<span class="spark" style="top:16%;left:13%">✨</span><span class="spark" style="top:22%;right:14%;animation-delay:.5s">💎</span>'+
   '<span class="spark" style="bottom:24%;left:17%;animation-delay:1s">⭐</span><span class="spark" style="bottom:18%;right:12%;animation-delay:1.4s">✨</span>'+
   '<div class="slogo">'+(st.logo?'<img src="'+st.logo+'">':"🛍️")+'</div>'+
-  '<div class="sname">'+esc(st.appName||"ডেভেলপার স্টোর")+'</div>'+
-  '<div class="stag">'+esc(st.title||"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • টুলস")+'</div>'+
+  '<div class="sname">'+esc(st.appName||"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞")+'</div>'+
+  '<div class="stag">ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে</div>'+
   '<div class="sbar"><i></i></div><div class="sdots">লোড হচ্ছে<b>.</b><b>.</b><b>.</b></div></div>';
 }
 function showSplash(){ document.getElementById("app").innerHTML=splashHtml(); }
 function pageHome(){
   var st=S.settings, me=S.me||{balance:0,name:""};
   var h=topbar();
-  h+='<div class="balance-card"><div class="lbl">👑 আপনার ব্যালেন্স (এক ব্যালেন্সে সব প্রোডাক্ট)</div><div class="amt">'+taka(me.balance)+
-     '</div><div class="who">'+nameWithBadge(me)+(me.username?" (@"+esc(me.username)+")":"")+
-     (me.tgId?" • 🆔 আইডি: "+esc(me.tgId):"")+"</div></div>";
   var f=S.catFilter||"all";
   h+='<h2 class="sec">🗂 ক্যাটাগরি</h2><div class="cats">'+
      '<button class="catbtn '+(f==="all"?"on":"")+'" data-act="cat" data-v="all">সব প্রোডাক্ট</button>'+
@@ -1774,9 +1771,6 @@ function pageSupport(){
 function pageProfile(){
   var me=S.me||{}, st=myStats();
   var h=topbar()+'<h2 class="sec">👤 প্রোফাইল</h2>';
-  h+='<div class="balance-card"><div class="lbl">👑 আপনার ব্যালেন্স</div><div class="amt">'+taka(me.balance)+
-     '</div><div class="who">'+nameWithBadge(me)+(me.username?" (@"+esc(me.username)+")":"")+
-     (me.tgId?" • আইডি: "+esc(me.tgId):"")+"</div></div>";
   h+='<div class="stats">'+
      '<div class="stat"><div class="v">'+taka(st.depApprovedTotal)+'</div><div class="l">💰 মোট ডিপোজিট • '+st.depApprovedCount+' বার অ্যাপ্রুভ</div></div>'+
      '<div class="stat"><div class="v">'+taka(st.orderTotal)+'</div><div class="l">🛒 মোট কেনাকাটা • '+st.orderCount+' বার</div></div></div>';
