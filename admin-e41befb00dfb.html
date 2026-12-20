@@ -246,7 +246,6 @@ textarea{min-height:74px;resize:vertical}
 <script>
 "use strict";
 var IS_ADMIN = /admin-/.test(location.pathname);
-var FS = "https://firestore.googleapis.com/v1/projects/income-app-bd-e7eff/databases/(default)/documents";
 var C = { settings:"devstore_settings", cats:"devstore_categories", products:"devstore_products",
   files:"devstore_files", payments:"devstore_payments", users:"devstore_users",
   deposits:"devstore_deposits", orders:"devstore_orders", sms:"devstore_sms",
@@ -261,70 +260,93 @@ var DEFAULT_SETTINGS = { appName:"ডেভেলপার স্টোর", log
   autoDeposit:true, minDeposit:50, autoRejectMinutes:0, channelLink:"" };
 var CAT_ICONS = {"ওয়েবসাইট":"🌐","মিনি অ্যাপ":"📱","অ্যাপস":"📲","টেলিগ্রাম বট":"🤖","টুলস":"🧰","কোডিং ফাইল":"💻"};
 
-/* ---------- Firestore REST ---------- */
-function fsEnc(v){
-  if(v===null||v===undefined) return {nullValue:null};
-  if(typeof v==="string") return {stringValue:v};
-  if(typeof v==="boolean") return {booleanValue:v};
-  if(typeof v==="number") return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};
-  if(Array.isArray(v)) return {arrayValue:{values:v.map(fsEnc)}};
-  var f={}; Object.keys(v).forEach(function(k){ f[k]=fsEnc(v[k]); }); return {mapValue:{fields:f}};
-}
-function fsDec(f){
-  if(!f) return null;
-  if("stringValue" in f) return f.stringValue;
-  if("integerValue" in f) return parseInt(f.integerValue,10);
-  if("doubleValue" in f) return f.doubleValue;
-  if("booleanValue" in f) return f.booleanValue;
-  if("nullValue" in f) return null;
-  if("arrayValue" in f) return (f.arrayValue.values||[]).map(fsDec);
-  if("mapValue" in f){ var o={},ff=f.mapValue.fields||{}; Object.keys(ff).forEach(function(k){o[k]=fsDec(ff[k]);}); return o; }
-  if("timestampValue" in f) return f.timestampValue;
-  return null;
-}
-function docObj(doc){ var o={},f=doc.fields||{}; Object.keys(f).forEach(function(k){o[k]=fsDec(f[k]);});
-  o.id=doc.name.split("/").pop(); o._ut=doc.updateTime; return o; }
-function fsFetch(path,opts){
+/* ---------- Supabase REST (devstore_docs) ---------- */
+var SB = "https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs";
+var SB_KEY = "sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE";
+function sbFetch(qs,opts){
   opts=opts||{};
-  var init={method:opts.method||"GET",headers:{"Content-Type":"application/json"}};
-  if(opts.body) init.body=JSON.stringify(opts.body);
-  return fetch(FS+path,init).then(function(r){
-    if(r.status===404) return null;
-    return r.json().then(function(j){ if(!r.ok) throw new Error((j.error&&j.error.message)||("Firestore "+r.status)); return j; });
+  var init={method:opts.method||"GET",headers:{"Content-Type":"application/json",
+    "apikey":SB_KEY,"Authorization":"Bearer "+SB_KEY}};
+  if(opts.prefer) init.headers["Prefer"]=opts.prefer;
+  if(opts.body!==undefined) init.body=JSON.stringify(opts.body);
+  return fetch(SB+(qs||""),init).then(function(r){
+    return r.text().then(function(t){
+      var j=t?JSON.parse(t):[];
+      if(!r.ok) throw new Error((j&&j.message)||("Supabase "+r.status));
+      return j;
+    });
   });
 }
+function rowObj(row,fields){
+  var o={},d=row.data||{};
+  Object.keys(d).forEach(function(k){ if(!fields||fields.indexOf(k)>=0) o[k]=d[k]; });
+  o.id=row.id; o._ut=row.updated_at; return o;
+}
 function fsList(col){
-  var all=[],token=null;
+  var all=[],offset=0;
   function page(){
-    return fsFetch("/"+col+"?pageSize=1000"+(token?"&pageToken="+encodeURIComponent(token):"")).then(function(d){
-      if(d&&d.documents) d.documents.forEach(function(x){all.push(docObj(x));});
-      token=d?d.nextPageToken:null;
-      return token?page():all;
+    return sbFetch("?select=id,data,updated_at&collection=eq."+encodeURIComponent(col)+
+      "&order=id.asc&limit=1000&offset="+offset).then(function(rows){
+      rows.forEach(function(r){all.push(rowObj(r));});
+      if(rows.length<1000) return all;
+      offset+=1000; return page();
     });
   }
   return page();
 }
-function fsGet(col,id){ return fsFetch("/"+col+"/"+encodeURIComponent(id)).then(function(d){ return d?docObj(d):null; }); }
-function fsGetFields(col,id,fields){
-  var q=fields.map(function(f){return "mask.fieldPaths="+encodeURIComponent(f);}).join("&");
-  return fsFetch("/"+col+"/"+encodeURIComponent(id)+"?"+q).then(function(d){ return d?docObj(d):null; });
-}
-function fsPut(col,id,obj,maskFields,preconditionUt){
-  var fields={}; Object.keys(obj).forEach(function(k){ if(obj[k]!==undefined&&k!=="id"&&k!=="_ut") fields[k]=fsEnc(obj[k]); });
-  var qs=[];
-  if(maskFields&&maskFields.length) qs=qs.concat(maskFields.map(function(f){return "updateMask.fieldPaths="+encodeURIComponent(f);}));
-  if(preconditionUt) qs.push("currentDocument.updateTime="+encodeURIComponent(preconditionUt));
-  var q=qs.length?("?"+qs.join("&")):"";
-  return fsFetch("/"+col+"/"+encodeURIComponent(id)+q,{method:"PATCH",body:{fields:fields}});
-}
-function fsQuery(col,field,value){
-  var body={structuredQuery:{from:[{collectionId:col}],
-    where:{fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:fsEnc(value)}}}};
-  return fsFetch(":runQuery",{method:"POST",body:body}).then(function(rows){
-    return (rows||[]).filter(function(r){return r.document;}).map(function(r){return docObj(r.document);});
+function fsGet(col,id){
+  return sbFetch("?select=id,data,updated_at&collection=eq."+encodeURIComponent(col)+
+    "&id=eq."+encodeURIComponent(id)).then(function(rows){
+    return rows.length?rowObj(rows[0]):null;
   });
 }
-function fsDelete(col,id){ return fsFetch("/"+col+"/"+encodeURIComponent(id),{method:"DELETE"}); }
+function fsGetFields(col,id,fields){
+  return fsGet(col,id).then(function(d){
+    if(!d) return null;
+    var o={id:d.id,_ut:d._ut};
+    fields.forEach(function(f){ if(f in d) o[f]=d[f]; });
+    return o;
+  });
+}
+function fsPut(col,id,obj,maskFields,preconditionUt){
+  var clean={}; Object.keys(obj).forEach(function(k){
+    if(obj[k]!==undefined&&k!=="id"&&k!=="_ut") clean[k]=obj[k]; });
+  if(maskFields||preconditionUt){
+    return fsGet(col,id).then(function(existing){
+      if(!existing&&preconditionUt) throw new Error("CAS conflict");
+      var data={};
+      if(existing) Object.keys(existing).forEach(function(k){
+        if(k!=="id"&&k!=="_ut") data[k]=existing[k]; });
+      Object.keys(clean).forEach(function(k){data[k]=clean[k];});
+      var qs="?collection=eq."+encodeURIComponent(col)+"&id=eq."+encodeURIComponent(id);
+      if(preconditionUt) qs+="&updated_at=eq."+encodeURIComponent(preconditionUt);
+      return sbFetch(qs,{method:"PATCH",prefer:"return=representation",
+        body:{data:data,updated_at:new Date().toISOString()}}).then(function(rows){
+        if(rows.length) return rows;
+        if(preconditionUt) throw new Error("CAS conflict");
+        return sbFetch("",{method:"POST",prefer:"return=representation,resolution=merge-duplicates",
+          body:{collection:col,id:id,data:data}});
+      });
+    });
+  }
+  return sbFetch("",{method:"POST",prefer:"return=representation,resolution=merge-duplicates",
+    body:{collection:col,id:id,data:clean}});
+}
+function fsQuery(col,field,value){
+  return sbFetch("?select=id,data,updated_at&collection=eq."+encodeURIComponent(col)+
+    "&data->>"+encodeURIComponent(field)+"=eq."+encodeURIComponent(value)+
+    "&limit=1000").then(function(rows){ return rows.map(function(r){return rowObj(r);}); });
+}
+function fsDelete(col,id){
+  return sbFetch("?collection=eq."+encodeURIComponent(col)+"&id=eq."+encodeURIComponent(id),
+    {method:"DELETE",prefer:"return=representation"});
+}
+function fsDeleteCas(col,id,ut){
+  return sbFetch("?collection=eq."+encodeURIComponent(col)+"&id=eq."+encodeURIComponent(id)+
+    "&updated_at=eq."+encodeURIComponent(ut),
+    {method:"DELETE",prefer:"return=representation"}).then(function(rows){
+    if(!rows.length) throw new Error("CAS conflict"); return rows; });
+}
 /* balance change with compare-and-swap on updateTime: never wipes, retries on conflict */
 function changeBalance(uid,delta,allowNegative,reason,ref){
   /* CAS balance change + permanent ledger record (devstore_ledger):
@@ -336,9 +358,7 @@ function changeBalance(uid,delta,allowNegative,reason,ref){
       var before=Math.round((u.balance||0)*100)/100;
       var nb=Math.round((before+delta)*100)/100;
       if(!allowNegative&&nb<0) throw new Error("ব্যালেন্স কম আছে");
-      var fields={balance:fsEnc(nb)};
-      var path="/"+C.users+"/"+encodeURIComponent(uid)+"?updateMask.fieldPaths=balance&currentDocument.updateTime="+encodeURIComponent(u._ut);
-      return fsFetch(path,{method:"PATCH",body:{fields:fields}}).then(function(){
+      return fsPut(C.users,uid,{balance:nb},["balance"],u._ut).then(function(){
         return fsPut("devstore_ledger",uid2("led"),{uid:uid,delta:Math.round(delta*100)/100,
           before:before,after:nb,reason:reason||"balance-change",ref:String(ref||""),
           createdAt:new Date().toISOString()}).catch(function(){}).then(function(){ return nb; });
@@ -839,7 +859,7 @@ function claimSellPiece(productId){
       var ch=chunks[i], pieces=ch.pieces.slice(), piece=pieces.shift();
       var step=pieces.length
         ? fsPut(C.sellstock,ch.id,{pieces:pieces},["pieces"],ch._ut)
-        : fsFetch("/"+C.sellstock+"/"+encodeURIComponent(ch.id)+"?currentDocument.updateTime="+encodeURIComponent(ch._ut),{method:"DELETE"});
+        : fsDeleteCas(C.sellstock,ch.id,ch._ut);
       return step.then(function(){ return piece; })
         .catch(function(){ return fsQuery(C.sellstock,"productId",productId).then(function(fresh){
           chunks=fresh.filter(function(c){return c.pieces&&c.pieces.length;});
