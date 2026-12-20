@@ -41,6 +41,7 @@ h2.sec{font-size:17px;margin:16px 2px 10px}
 .planbtn .pp{display:block;color:#ffd76a;font-weight:700;font-size:12px;margin-top:1px}
 .planbtn.on{background:linear-gradient(135deg,#e11d48,#f43f5e);border-color:transparent}
 .planbtn.on .pp{color:#fff}
+.planbtn .ps{display:block;font-size:11px;font-weight:700;color:#7dd3fc;margin-top:1px}.planbtn.on .ps{color:#fff}
 .planbadge{display:inline-block;background:rgba(244,63,94,.25);color:#fda4af;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;margin-left:6px}
 .bigprice{font-size:30px;font-weight:700;color:#ffd76a;margin:6px 0}
 .planeditrow{display:flex;gap:8px;margin:8px 0}.planeditrow input{flex:1;min-width:0}
@@ -792,27 +793,51 @@ function sellCatName(id){ var c=S.sellCats.filter(function(x){return x.id===id;}
 function sellCatIcon(id){ var c=S.sellCats.filter(function(x){return x.id===id;})[0]; return c?(c.icon||"🛍️"):"🛍️"; }
 function sellRate(p){ var pl=selPlan(p); return pl?pl.price:Number(p.priceFile||0); }
 function prodPlans(p){ return (p&&Array.isArray(p.plans)?p.plans:[]).filter(function(x){return x&&String(x.label||"").trim()&&Number(x.price)>0;})
-  .map(function(x){return {label:String(x.label).trim(),price:Math.round(Number(x.price)*100)/100};}); }
-function selPlan(p){ var pls=prodPlans(p); if(!pls.length) return null;
-  var i=(S.buyId===p.id)?Number(S.buyPlanIdx||0):0; if(i<0||i>=pls.length)i=0; return pls[i]; }
+  .map(function(x){ var o={label:String(x.label).trim(),price:Math.round(Number(x.price)*100)/100};
+    /* প্ল্যানের আলাদা স্টক: stock বসানো থাকলে (0 সহ) ওই প্ল্যানের নিজের স্টক;
+       খালি/null থাকলে আগের মতো প্রোডাক্টের মোট স্টকই চলবে। */
+    if(x.stock!==null&&x.stock!==undefined&&x.stock!=="") o.stock=Math.max(0,parseInt(x.stock,10)||0);
+    return o; }); }
+function selPlanIdx(p){ var pls=prodPlans(p); if(!pls.length) return -1;
+  var i=(S.buyId===p.id)?Number(S.buyPlanIdx||0):0; if(i<0||i>=pls.length)i=0; return i; }
+function selPlan(p){ var pls=prodPlans(p), i=selPlanIdx(p); return i<0?null:pls[i]; }
+function planStockOf(pl){ return (pl&&pl.stock!==null&&pl.stock!==undefined)?Math.max(0,Number(pl.stock||0)):null; }
+function sellAvailStock(p){ var ps=planStockOf(selPlan(p)); return ps!==null?ps:sellTotalStock(p); }
+function sellAnyStock(p){ var pls=prodPlans(p);
+  if(pls.length&&pls.every(function(x){return planStockOf(x)!==null;}))
+    return pls.reduce(function(a,x){return a+planStockOf(x);},0);
+  return Math.max(sellTotalStock(p),pls.reduce(function(a,x){var s=planStockOf(x);return s===null?a:Math.max(a,s);},0)); }
+function sellDisplayStock(p){ var pls=prodPlans(p);
+  if(pls.length&&pls.every(function(x){return planStockOf(x)!==null;}))
+    return pls.reduce(function(a,x){return a+planStockOf(x);},0);
+  return sellTotalStock(p); }
+function planStockSummary(p){ var pls=prodPlans(p);
+  if(!pls.some(function(x){return planStockOf(x)!==null;})) return "";
+  return "<br>🏷️ "+pls.map(function(x){var s=planStockOf(x);
+    return esc(x.label)+": "+(s===null?"আগের স্টক":(s>0?s+" পিস":"স্টক নাই"));}).join(" • "); }
 function planMinPrice(p){ var pls=prodPlans(p); return pls.length?Math.min.apply(null,pls.map(function(x){return x.price;})):null; }
 function plansHtml(p){
   var pls=prodPlans(p); if(!pls.length) return "";
   var cur=Number(S.buyPlanIdx||0); if(cur<0||cur>=pls.length)cur=0;
   return '<div class="small" style="margin-top:12px;font-weight:700">Choose plan — প্ল্যান বাছুন:</div><div class="planrow" id="plan-row">'+
-    pls.map(function(x,i){return '<button class="planbtn'+(i===cur?" on":"")+'" data-act="buyplan" data-v="'+i+'"><span class="pl">'+esc(x.label)+'</span><span class="pp">'+taka(x.price)+'</span></button>';}).join("")+"</div>";
+    pls.map(function(x,i){var s=planStockOf(x);
+      return '<button class="planbtn'+(i===cur?" on":"")+'" data-act="buyplan" data-v="'+i+'"><span class="pl">'+esc(x.label)+'</span><span class="pp">'+taka(x.price)+'</span>'+
+      (s!==null?'<span class="ps">'+(s>0?"📦 স্টক "+s+" পিস":"❌ স্টক নাই")+"</span>":"")+"</button>";}).join("")+"</div>";
 }
 function planEditorHtml(prefix,p){
   var pls=prodPlans(p);
-  var rows=pls.map(function(x){return planRowHtml(prefix,x.label,x.price);}).join("");
+  var rows=pls.map(function(x){return planRowHtml(prefix,x.label,x.price,x.stock);}).join("");
   return '<label class="fl">🏷️ প্ল্যান (ইচ্ছা হলে — যেমন: ১ দিন ৳20, ২ দিন ৳50, 1 Months ৳60, ১২ বছর ৳5000 — যা খুশি লিখুন)</label>'+
-    '<div class="small">প্ল্যান যোগ করলে ইউজার প্ল্যান বেছে কিনবে, টিপ দিলেই ওই প্ল্যানের দাম আসবে। প্ল্যান না দিলে আগের দামেই বিক্রি হবে।</div>'+
+    '<div class="small">প্ল্যান যোগ করলে ইউজার প্ল্যান বেছে কিনবে, টিপ দিলেই ওই প্ল্যানের দাম আসবে। প্ল্যান না দিলে আগের দামেই বিক্রি হবে।<br>'+
+    '📦 <b>প্রতিটা প্ল্যানের আলাদা স্টক</b> বসাতে পারবেন — যেমন ৭ দিনে 400 পিস, ৩০ দিনে 100 পিস। ইউজার প্ল্যান কার্ডে টিপ দিলেই ওই প্ল্যানে কত স্টক আছে দেখবে, আর অর্ডার হলে ওই প্ল্যানের স্টক থেকেই কমবে। '+
+    'স্টকের ঘর <b>খালি রাখলে</b> আগের মতো প্রোডাক্টের মোট স্টকই চলবে। স্টক 0 বসালে ওই প্ল্যানে "স্টক নাই" দেখাবে, অর্ডার হবে না।</div>'+
     '<div id="'+prefix+'-plans">'+rows+'</div>'+
     '<button class="btn btn-blue" data-act="addplanrow" data-v="'+prefix+'">➕ প্ল্যান যোগ করুন</button>';
 }
-function planRowHtml(prefix,label,price){
-  return '<div class="planeditrow"><input class="plan-label" placeholder="প্ল্যানের নাম — যা খুশি লিখুন (যেমন: ১ দিন / ১২ বছর)" value="'+esc(label||"")+'">'+
-    '<input class="plan-price" type="number" step="any" placeholder="দাম ৳" value="'+esc(price==null?"":price)+'">'+
+function planRowHtml(prefix,label,price,stock){
+  return '<div class="planeditrow"><input class="plan-label" placeholder="প্ল্যানের নাম — যেমন: ৭ দিন / ৩০ দিন" value="'+esc(label||"")+'">'+
+    '<input class="plan-price" type="number" step="any" placeholder="দাম ৳" value="'+esc(price==null?"":price)+'" style="max-width:92px">'+
+    '<input class="plan-stock" type="number" inputmode="numeric" placeholder="📦 স্টক" value="'+esc(stock==null?"":stock)+'" style="max-width:92px">'+
     '<button class="copybtn" style="background:#ef4444;color:#fff" data-act="delplanrow">🗑</button></div>';
 }
 function collectPlans(prefix){
@@ -821,9 +846,14 @@ function collectPlans(prefix){
   Array.prototype.forEach.call(wrap.querySelectorAll(".planeditrow"),function(r){
     var label=r.querySelector(".plan-label").value.trim();
     var price=parseFloat(r.querySelector(".plan-price").value);
-    if(!label&&!(price>0)) return;
+    var stockEl=r.querySelector(".plan-stock");
+    var stockRaw=stockEl?stockEl.value.trim():"";
+    if(!label&&!(price>0)&&stockRaw==="") return;
     if(!label||!(price>0)){ bad=true; return; }
-    out.push({label:label,price:Math.round(price*100)/100});
+    var o={label:label,price:Math.round(price*100)/100};
+    if(stockRaw!==""){ var sv=parseInt(stockRaw,10);
+      if(isNaN(sv)||sv<0){ bad=true; return; } o.stock=sv; }
+    out.push(o);
   });
   return bad?null:out;
 }
@@ -922,11 +952,11 @@ function sellTotalStock(p){ return sellSheetStock(p)+sellManualStock(p); }
 function sellMinQty(p){ var m=Number(p.minQty||0); if(m>0) return m;
   var g=Number((S.settings||{}).sellMinQty||1); return Math.max(1,g||1); }
 function sellCanTake(p){ var r=sellRate(p); if(r<=0) return 0;
-  return Math.max(0,Math.min(sellTotalStock(p),Math.floor(Number(S.me?S.me.balance||0:0)/r))); }
+  return Math.max(0,Math.min(sellAvailStock(p),Math.floor(Number(S.me?S.me.balance||0:0)/r))); }
 function sellTitle(p){ return p.title+(Number(p.durationDays||0)>0?" • ⏳ "+Number(p.durationDays)+" দিন":""); }
 function sellVisible(p){ return p.active!==false&&(Number(p.priceFile||0)>0||prodPlans(p).length>0); }
 function sellProductCard(p){
-  var stock=sellTotalStock(p);
+  var stock=sellDisplayStock(p);
   return '<div class="card" data-act="sellproduct" data-v="'+p.id+'"><div class="thumb">'+
     (p.image?'<img src="'+p.image+'">':sellCatIcon(p.categoryId))+'</div>'+
     '<div class="t">'+esc(sellTitle(p))+'</div><div class="c">'+esc(sellCatName(p.categoryId))+"</div>"+
@@ -1036,6 +1066,30 @@ function adjustManualStock(productId,delta){
       if(delta<0&&Number(pr.manualStock||0)<-delta) throw new Error("স্টক শেষ");
       return fsPut(C.sellproducts,productId,{manualStock:nv},["manualStock"],pr._ut)
         .then(function(){ return nv; })
+        .catch(function(e){ if(++tries<5) return attempt(); throw e; });
+    });
+  }
+  return attempt();
+}
+function adjustPlanStock(col,productId,planIdx,planLabel,delta){
+  /* প্ল্যানের আলাদা স্টক কমানো/ফেরত — CAS retry, অন্য প্ল্যান/ফিল্ড ছোঁয় না */
+  var tries=0;
+  function attempt(){
+    return fsGet(col,productId).then(function(pr){
+      if(!pr) throw new Error("প্রোডাক্ট পাওয়া যায়নি");
+      var plans=(Array.isArray(pr.plans)?pr.plans:[]).map(function(x){return Object.assign({},x);});
+      var i=Number(planIdx);
+      if(!(i>=0&&i<plans.length)||String(plans[i].label||"")!==String(planLabel||"")){
+        i=plans.findIndex(function(x){return String(x.label||"")===String(planLabel||"");});
+      }
+      if(i<0) throw new Error("প্ল্যানটা পাওয়া যায়নি");
+      var cur=(plans[i].stock===null||plans[i].stock===undefined||plans[i].stock==="")
+        ?null:Math.max(0,parseInt(plans[i].stock,10)||0);
+      if(cur===null) return null; /* আলাদা স্টক বসানো নেই — আগের নিয়ম */
+      if(delta<0&&cur<-delta) throw new Error("স্টক শেষ");
+      plans[i].stock=Math.max(0,cur+delta);
+      return fsPut(col,productId,{plans:plans},["plans"],pr._ut)
+        .then(function(){ return plans[i].stock; })
         .catch(function(e){ if(++tries<5) return attempt(); throw e; });
     });
   }
@@ -1238,6 +1292,16 @@ function refreshPlanUi(p){
   var row=document.getElementById("plan-row");
   if(row) Array.prototype.forEach.call(row.querySelectorAll(".planbtn"),function(b,i){b.classList.toggle("on",i===Number(S.buyPlanIdx||0));});
   var sr=document.getElementById("sell-rate"); if(sr) sr.textContent=taka(sellRate(p))+"/পিস";
+  var ss=document.getElementById("sell-stock");
+  if(ss){ var _av=sellAvailStock(p), _ps=planStockOf(pl);
+    ss.innerHTML=(_ps!==null?("🏷️ "+esc(pl.label)+" প্ল্যানে স্টক: "):"স্টক: ")+
+      (_av>0?("<b>"+_av+" পিস</b>"):"<b>স্টক নাই (0 পিস)</b>"); }
+  var sc=document.getElementById("sell-can");
+  if(sc) sc.textContent=sellCanTake(p)+" পিস";
+  var psl=document.getElementById("plan-stock-line");
+  if(psl){ var _ds=planStockOf(pl);
+    psl.innerHTML=_ds===null?"":("📦 <b>"+esc(pl.label)+"</b> প্ল্যানে স্টক: "+
+      (_ds>0?("<b>"+_ds+" পিস</b>"):"<b>স্টক নাই</b> — এই প্ল্যান এখন অর্ডার করা যাবে না, অন্য প্ল্যান বাছুন।")); }
   var ofp=document.getElementById("op-file-price"); if(ofp&&S.buyKind!=="sell") ofp.textContent=taka(selPlan(p)?selPlan(p).price:Number(p.priceFile||0));
 }
 function updateBuyMsg(){
@@ -1245,17 +1309,18 @@ function updateBuyMsg(){
   var box=document.getElementById("buy-msg"); if(!p||!box) return;
   var price=buyPrice(p), bal=Number(S.me?S.me.balance||0:0), short=Math.max(0,Math.round((price-bal)*100)/100);
   var depBtn=document.getElementById("buy-deposit-btn"); box.style.display="";
-  if(S.buyKind==="sell"&&sellTotalStock(p)<=0){
+  if(S.buyKind==="sell"&&sellAvailStock(p)<=0){
     box.className="buymsg warn";
-    box.innerHTML="😔 <b>দুঃখিত, এই অ্যাকাউন্টের স্টক শেষ।</b> স্টক আসলে আবার দেখুন।";
+    box.innerHTML="😔 <b>দুঃখিত, "+(selPlan(p)?esc(selPlan(p).label)+" প্ল্যানের ":"")+"স্টক শেষ।</b> "+
+      (prodPlans(p).length>1?"অন্য প্ল্যানে টিপ দিয়ে দেখুন, অথবা স্টক আসলে আবার দেখুন।":"স্টক আসলে আবার দেখুন।");
     if(depBtn) depBtn.style.display="none";
   } else if(S.buyKind==="sell"&&Number(S.sellQty||0)<sellMinQty(p)){
     box.className="buymsg warn";
     box.innerHTML="⚠️ <b>কমপক্ষে "+sellMinQty(p)+" পিস নিতে হবে।</b>";
     if(depBtn) depBtn.style.display="none";
-  } else if(S.buyKind==="sell"&&Number(S.sellQty||0)>sellTotalStock(p)){
+  } else if(S.buyKind==="sell"&&Number(S.sellQty||0)>sellAvailStock(p)){
     box.className="buymsg warn";
-    box.innerHTML="⚠️ <b>স্টকে আছে মাত্র "+sellTotalStock(p)+" পিস।</b> এর মধ্যে পরিমাণ বাছুন।";
+    box.innerHTML="⚠️ <b>"+(selPlan(p)?esc(selPlan(p).label)+" প্ল্যানে ":"")+"স্টকে আছে মাত্র "+sellAvailStock(p)+" পিস।</b> এর মধ্যে পরিমাণ বাছুন।";
     if(depBtn) depBtn.style.display="none";
   } else if(!price){
     box.className="buymsg warn";
@@ -1289,6 +1354,7 @@ function openProduct(id){
   h+='<div class="bigprice" id="plan-price"></div>';
   if(p.desc) h+='<p style="font-size:14.5px;line-height:1.55">'+esc(p.desc).replace(/\n/g,"<br>")+"</p>";
   h+=plansHtml(p);
+  h+='<div class="small" id="plan-stock-line" style="margin-top:8px;font-weight:700"></div>';
   h+='<div class="small" style="margin-top:10px">👇 কোনটা নেবেন, ট্যাপ করে সিলেক্ট করুন:</div>';
   h+='<div class="optbox on" id="opt-file" data-act="buyopt" data-v="file"><div class="ot">💻 শুধু কোডিং ফাইল</div>'+
      '<div class="op" id="op-file-price">'+taka(buyPrice(p))+'</div><div class="od">কেনার সঙ্গে সঙ্গে ফাইল অটোমেটিক পেয়ে যাবেন, ডাউনলোড করতে পারবেন।</div></div>';
@@ -1323,7 +1389,7 @@ function openProduct(id){
 function openSellProduct(id){
   var p=S.sellProducts.filter(function(x){return x.id===id;})[0]; if(!p) return;
   S.buyId=id; S.buyKind="sell"; S.sellFmt="sheet"; S.buyPlanIdx=0;
-  var stock=sellTotalStock(p), canTake=sellCanTake(p), minQ=sellMinQty(p);
+  var stock=sellAvailStock(p), anyStock=sellAnyStock(p), canTake=sellCanTake(p), minQ=sellMinQty(p);
   S.sellQty=Math.max(minQ,1);
   var bal=Number(S.me?S.me.balance||0:0);
   var h='<div class="modalbg" data-act="closemodalbg"><div class="modal"><button class="modal-close" data-act="closemodal" aria-label="বন্ধ করুন / ফিরে যান" title="বন্ধ করুন">✕</button>';
@@ -1333,10 +1399,10 @@ function openSellProduct(id){
   if(p.desc) h+='<p style="font-size:14.5px;line-height:1.55">'+esc(p.desc).replace(/\n/g,"<br>")+"</p>";
   h+=plansHtml(p);
   h+='<div class="panel" style="margin:10px 0">💰 রেট: <b id="sell-rate">'+taka(sellRate(p))+'/পিস</b>'+
-     '<br>📦 স্টক: <b>'+stock+' পিস</b> • ✅ নিতে পারবেন <b>'+canTake+' পিস</b> • ⚠️ কমপক্ষে <b>'+minQ+' পিস</b>'+
+     '<br>📦 <span id="sell-stock">স্টক: <b>'+stock+' পিস</b></span> • ✅ নিতে পারবেন <b id="sell-can">'+canTake+' পিস</b> • ⚠️ কমপক্ষে <b>'+minQ+' পিস</b>'+
      (Number(p.durationDays||0)>0?'<br>⏳ ব্যবহার করা যাবে: <b>'+Number(p.durationDays)+' দিন</b>':"")+
      '<br>💰 আপনার ব্যালেন্স: <b>'+taka(bal)+'</b></div>';
-  if(stock<=0){
+  if(anyStock<=0){
     h+='<div class="buymsg warn">😔 দুঃখিত, এই অ্যাকাউন্টের স্টক শেষ।</div>';
   } else {
     h+='<div class="small">👇 কত পিস নিবেন, বাছুন:</div><div class="cats" id="sell-qty-btns">';
@@ -1348,9 +1414,9 @@ function openSellProduct(id){
        '<input id="sell-qty" type="number" inputmode="numeric" min="'+minQ+'" value="'+S.sellQty+'" oninput="sellQtyInput(this.value)">';
     h+='<div id="sell-fmt-wrap"></div>';
   }
-  if(stock>0) h+=buyerDetailsFormHtml(p);
+  if(anyStock>0) h+=buyerDetailsFormHtml(p);
   h+='<div id="buy-msg"></div>';
-  if(stock>0) h+='<button class="btn btn-main" id="buy-btn" data-act="buy" data-v="'+p.id+'">🛒 কিনুন</button>';
+  if(anyStock>0) h+='<button class="btn btn-main" id="buy-btn" data-act="buy" data-v="'+p.id+'">🛒 কিনুন</button>';
   h+='<button class="btn btn-ghost" data-act="closemodal">বন্ধ করুন</button></div></div>';
   document.getElementById("modal").innerHTML=h;
   renderSellFmt(); updateBuyMsg();
@@ -1382,13 +1448,14 @@ function closeModal(){ document.getElementById("modal").innerHTML=""; }
 function doSellBuy(p){
   var _bd=collectBuyerDetails(p);
   if(_bd.missing){ blockMissingBuyerDetail(_bd.missing); return; }
-  var qty=Number(S.sellQty||0), minQ=sellMinQty(p), stock=sellTotalStock(p);
+  var qty=Number(S.sellQty||0), minQ=sellMinQty(p), stock=sellAvailStock(p);
+  if(stock<=0){ updateBuyMsg(); toast("এই প্ল্যানে স্টক নাই ভাই"); return; }
   if(qty<minQ){ updateBuyMsg(); toast("কমপক্ষে "+minQ+" পিস নিতে হবে"); return; }
   if(qty>stock){ updateBuyMsg(); toast("স্টকে আছে মাত্র "+stock+" পিস"); return; }
   var total=buyPrice(p), bal=Number(S.me.balance||0);
   if(bal<total){ updateBuyMsg(); toast("ব্যালেন্স কম আছে ভাই, আরো "+taka(total-bal)+" ডিপোজিট করুন"); return; }
   var manual=sellIsManual(p,qty);
-  var _pl=selPlan(p);
+  var _pl=selPlan(p), _plIdx=selPlanIdx(p), _plStock=planStockOf(_pl);
   if(!confirm(sellTitle(p)+(_pl?" • প্ল্যান: "+_pl.label:"")+" — "+qty+" পিস কিনবেন?\nরেট: "+taka(sellRate(p))+" • মোট দাম: "+taka(total)+
     "\nকেনার পর ব্যালেন্স থাকবে: "+taka(bal-total)+
     (manual?"\nকিনলে অ্যাডমিন নিজে হাতে অ্যাকাউন্ট পাঠিয়ে দিবেন।"
@@ -1396,11 +1463,14 @@ function doSellBuy(p){
   toast("⏳ কেনা হচ্ছে...");
   changeBalance(S.me.id,-total,false,"purchase",sellTitle(p)).then(function(nb){
     S.me.balance=nb;
-    var reserve=manual?adjustManualStock(p.id,-qty):Promise.resolve(0);
+    /* আলাদা প্ল্যান-স্টক থাকলে ওখান থেকেই কমবে (ম্যানুয়াল স্টক থেকে আবার না);
+       না থাকলে আগের নিয়ম: ম্যানুয়াল হলে manualStock, অটো হলে শিট পিস। */
+    var reserve=_plStock!==null?adjustPlanStock(C.sellproducts,p.id,_plIdx,_pl.label,-qty)
+      :(manual?adjustManualStock(p.id,-qty):Promise.resolve(0));
     return reserve.then(function(){
       var order={ uid:S.me.id, userName:S.me.name||"", tgId:S.me.tgId||"", productId:p.id,
         title:sellTitle(p), option:manual?"manual":"instant", kind:"sell",
-        qty:qty, unitPrice:sellRate(p), price:total, planLabel:_pl?_pl.label:"", planPrice:_pl?_pl.price:0, deliveryFmt:manual?"":S.sellFmt, stockAtOrder:stock, balanceAfter:nb,
+        qty:qty, unitPrice:sellRate(p), price:total, planLabel:_pl?_pl.label:"", planPrice:_pl?_pl.price:0, planIdx:_plIdx, planStockUsed:_plStock!==null, deliveryFmt:manual?"":S.sellFmt, stockAtOrder:stock, balanceAfter:nb,
         status:"pending-delivery", buyerInfo:_bd.details, buyerDetails:_bd.details, buyerDocs:[], groupNotified:false,
         deliveryText:"", deliveryItems:[], deliveryItemsEnc:[], botSent:false,
         liveLink:"", userLink:"", adminLink:"", deliveryMsg:"", ptype:"other",
@@ -1408,7 +1478,8 @@ function doSellBuy(p){
       var oid=uid2("ord");
       return fsPut(C.orders,oid,order).then(function(){
         order.id=oid; S.myOrders=[order].concat(S.myOrders||[]);
-        if(manual) p.manualStock=Math.max(0,Number(p.manualStock||0)-qty);
+        if(_plStock!==null&&Array.isArray(p.plans)&&p.plans[_plIdx]) p.plans[_plIdx].stock=Math.max(0,_plStock-qty);
+        else if(manual) p.manualStock=Math.max(0,Number(p.manualStock||0)-qty);
         S.page="history"; render();
         showInboxSuccess(sellTitle(p)+(_pl?" • "+_pl.label:"")+" — "+qty+" পিস",
           manual?"অ্যাডমিন নিজে হাতে অ্যাকাউন্ট পাঠিয়ে দিবেন — ডেলিভারি হলেই বটের ইনবক্সে জানিয়ে দেওয়া হবে, একটু অপেক্ষা করুন।"
@@ -1416,7 +1487,8 @@ function doSellBuy(p){
           orderExplainHtml(order));
         setTimeout(function(){ reloadAll(); },8000);
       }).catch(function(e){
-        var undo=manual?adjustManualStock(p.id,qty):Promise.resolve();
+        var undo=_plStock!==null?adjustPlanStock(C.sellproducts,p.id,_plIdx,_pl.label,qty)
+          :(manual?adjustManualStock(p.id,qty):Promise.resolve());
         return undo.then(function(){ return changeBalance(S.me.id,total,true,"refund","buy-failed"); })
           .then(function(nb2){ S.me.balance=nb2;
             showBuyError("অর্ডারটা পাঠানো যায়নি, টাকা ব্যালেন্সে ফেরত দেওয়া হয়েছে। আবার চেষ্টা করুন।"); });
@@ -1455,11 +1527,14 @@ function doBuy(id){
     if(missing){ showBuyError(missing.label+" না দিলে রিকোয়েস্ট পাঠানো যাবে না ভাই। "+missing.label+" বসিয়ে আবার রিকোয়েস্ট পাঠান বাটনে ট্যাপ করুন।");
       var mf=document.querySelector('.host-field[data-k="'+missing.key+'"]'); if(mf) mf.focus(); return; }
   }
-  var _pl2=selPlan(p);
+  var _pl2=selPlan(p), _pl2Idx=selPlanIdx(p), _pl2Stock=planStockOf(_pl2);
+  if(_pl2Stock!==null&&_pl2Stock<=0){ updateBuyMsg(); toast("এই প্ল্যানে স্টক নাই ভাই — অন্য প্ল্যান বাছুন"); return; }
   if(!confirm(p.title+(_pl2?"\nপ্ল্যান: "+_pl2.label:"")+"\n"+(S.buyOpt==="host"?"হোস্টসহ লাইভ":(S.buyKind==="sell"?"সঙ্গে সঙ্গে ডেলিভারি":"কোডিং ফাইল"))+" — "+taka(price)+"\nব্যালেন্স থেকে কেটে নেওয়া হবে। কিনবেন?")) return;
   toast("⏳ কেনা হচ্ছে...");
   changeBalance(S.me.id,-price,false,"purchase",p.title).then(function(nb){
     S.me.balance=nb;
+    var reserveStep=_pl2Stock!==null?adjustPlanStock(C.products,p.id,_pl2Idx,_pl2.label,-1):Promise.resolve(0);
+    return reserveStep.then(function(){
     var claimStep=(S.buyKind==="sell"&&S.buyOpt==="file")?claimSellPiece(p.id):Promise.resolve(undefined);
     return claimStep.then(function(piece){
     if(S.buyKind==="sell"&&S.buyOpt==="file"&&piece==null){
@@ -1467,7 +1542,7 @@ function doBuy(id){
         showBuyError("স্টক শেষ হয়ে গেছে ভাই, তাই টাকা ব্যালেন্সে ফেরত দেওয়া হয়েছে।"); });
     }
     var order={ uid:S.me.id, userName:S.me.name||"", tgId:S.me.tgId||"", productId:p.id, title:p.title,
-      option:(S.buyKind==="sell"&&S.buyOpt==="file")?"instant":S.buyOpt, kind:S.buyKind, price:price, planLabel:_pl2?_pl2.label:"", planPrice:_pl2?_pl2.price:0, status:S.buyOpt==="host"?"pending-live":"delivered",
+      option:(S.buyKind==="sell"&&S.buyOpt==="file")?"instant":S.buyOpt, kind:S.buyKind, price:price, planLabel:_pl2?_pl2.label:"", planPrice:_pl2?_pl2.price:0, planIdx:_pl2Idx, planStockUsed:_pl2Stock!==null, status:S.buyOpt==="host"?"pending-live":"delivered",
       buyerInfo:buyerInfo, buyerDetails:buyerDetails, buyerDocs:buyerDocs, groupNotified:false,
       deliveryText:(piece==null?"":String(piece)),
       liveLink:"", userLink:"", adminLink:"", deliveryMsg:"", balanceAfter:nb, ptype:S.buyKind==="sell"?"other":productType(p), createdAt:new Date().toISOString() };
@@ -1480,9 +1555,15 @@ function doBuy(id){
                          :"কোডিং ফাইলটা আপনার বটের ইনবক্সে পাঠানো হয়েছে/হচ্ছে। নিচের বাটনে টিপ দিলেই বটের ইনবক্স খুলবে, ওখানে ফাইলটা দেখতে পারবেন। হিস্ট্রি থেকেও ডাউনলোড করা যাবে।",
         orderExplainHtml(order));
     }).catch(function(e){
-      return changeBalance(S.me.id,price,true,"refund","order-failed").then(function(nb){ S.me.balance=nb;
+      var undo2=_pl2Stock!==null?adjustPlanStock(C.products,p.id,_pl2Idx,_pl2.label,1):Promise.resolve();
+      return undo2.then(function(){ return changeBalance(S.me.id,price,true,"refund","order-failed"); })
+        .then(function(nb){ S.me.balance=nb;
         showBuyError("রিকোয়েস্টটা পাঠানো যায়নি, তাই টাকা ব্যালেন্সে ফেরত দেওয়া হয়েছে। ইন্টারনেট ঠিক করে আবার চেষ্টা করুন।"); });
     });
+    });
+    }).catch(function(e){
+      return changeBalance(S.me.id,price,true,"refund","out-of-stock").then(function(nb){ S.me.balance=nb;
+        showBuyError("স্টক শেষ হয়ে গেছে ভাই, তাই টাকা ব্যালেন্সে ফেরত দেওয়া হয়েছে।"); });
     });
   }).catch(function(e){
     if(e&&/ব্যালেন্স কম/.test(e.message||"")){ updateBuyMsg(); }
@@ -2101,7 +2182,7 @@ function adminProducts(){
       (p.image?'<img src="'+p.image+'">':"💻")+'</div><div class="mtt">'+esc(p.title)+
       (p.active===false?' <span class="badge b-rej">বন্ধ</span>':"")+'</div><div class="mss">'+
       esc(catName(p.categoryId))+'<br>💰 '+(planMinPrice(p)!=null?taka(planMinPrice(p))+" থেকে ("+prodPlans(p).length+" প্ল্যান)":taka(p.priceFile))+(p.priceHost?" • হোস্ট "+taka(p.priceHost):"")+
-      '<br>'+(p.hasFile?"📎 ফাইল আছে":"⚠️ ফাইল নাই")+'</div></div>';
+      '<br>'+(p.hasFile?"📎 ফাইল আছে":"⚠️ ফাইল নাই")+planStockSummary(p)+'</div></div>';
   }).join("");
   h+='<div class="minicard addcard" data-act="newproduct">➕<br>নতুন প্রোডাক্ট<br>যোগ করুন</div></div>';
   return h;
@@ -2189,11 +2270,11 @@ function adminSell(){
     h+='<button class="addprodbtn" data-act="newsellproduct" data-v="auto:'+c.id+'">➕ এই ক্যাটাগরিতে ('+esc(c.name)+') প্রোডাক্ট যোগ করুন</button>';
     h+='<div class="small" style="margin:0 2px 6px">কার্ডে টিপ দিলে এডিট / স্টক / লোগো / ডিলিট — সব পাবেন।</div>';
     h+='<div class="admingrid">'+list.map(function(p){
-      var stock=sellTotalStock(p);
+      var stock=sellDisplayStock(p);
       return '<div class="minicard" data-act="editsellproduct" data-v="'+p.id+'"><div class="mthumb">'+
         (p.image?'<img src="'+p.image+'">':esc(c.icon||"💎"))+'</div><div class="mtt">💎 '+esc(sellTitle(p))+
         (p.active===false?' <span class="badge b-rej">বন্ধ</span>':"")+'</div><div class="mss">'+
-        '💰 <b>'+taka(sellRate(p))+'/পিস</b><br>📦 স্টক <b>'+stock+' পিস</b><br>'+
+        '💰 <b>'+taka(sellRate(p))+'/পিস</b><br>📦 স্টক <b>'+stock+' পিস</b>'+planStockSummary(p)+'<br>'+
         (p.mode==="manual"?"🤝 ম্যানুয়াল":"⚡ অটোমেটিক")+' • কমপক্ষে '+sellMinQty(p)+'</div></div>';
     }).join("")+
     '<div class="minicard addcard" data-act="newsellproduct" data-v="auto:'+c.id+'">➕<br>এই ক্যাটাগরিতে<br>যোগ করুন</div></div>';
@@ -2203,7 +2284,7 @@ function adminSell(){
     h+='<div class="cathead"><div class="ct">📦 মূল ক্যাটাগরি ছাড়া</div><div class="cs">আন্ডারে '+orphans.length+'টি প্রোডাক্ট</div></div><div class="admingrid">'+orphans.map(function(p){
       return '<div class="minicard" data-act="editsellproduct" data-v="'+p.id+'"><div class="mthumb">'+
         (p.image?'<img src="'+p.image+'">':"💎")+'</div><div class="mtt">💎 '+esc(sellTitle(p))+
-        '</div><div class="mss">💰 '+taka(sellRate(p))+'/পিস<br>📦 স্টক <b>'+sellTotalStock(p)+' পিস</b></div></div>';
+        '</div><div class="mss">💰 '+taka(sellRate(p))+'/পিস<br>📦 স্টক <b>'+sellDisplayStock(p)+' পিস</b>'+planStockSummary(p)+'</div></div>';
     }).join("")+'</div>';
   }
   return h;
@@ -2298,7 +2379,7 @@ function saveSellProduct(){
   var title=document.getElementById("sp-title").value.trim();
   var priceFile=parseFloat(document.getElementById("sp-pricefile").value);
   var plans=collectPlans("sp");
-  if(plans===null){ toast("প্ল্যানের নাম আর দাম দুটোই বসান, না হলে ওই প্ল্যানটা মুছে দিন"); return; }
+  if(plans===null){ toast("প্ল্যানের নাম আর দাম বসান (স্টক বসালে সংখ্যা হতে হবে), না হলে ওই প্ল্যানটা মুছে দিন"); return; }
   if(!title){ toast("নাম লিখুন"); return; }
   if((!priceFile||priceFile<=0)&&plans.length) priceFile=Math.min.apply(null,plans.map(function(x){return x.price;}));
   if(!priceFile||priceFile<=0){ toast("রেট বসান — এক পিস কত টাকা"); return; }
@@ -3303,7 +3384,9 @@ document.addEventListener("click",function(ev){
       if(!fresh||isPendingOrder(fresh)===false) throw new Error("এই অর্ডারের সিদ্ধান্ত আগেই হয়েছে");
       return fsPut(C.orders,v,{status:"rejected",deliveryMsg:reason.trim()||"অ্যাডমিন বাতিল করেছেন"},
           ["status","deliveryMsg"],fresh._ut).then(function(){
-        var restore=fresh.productId?adjustManualStock(fresh.productId,Number(fresh.qty||0)):Promise.resolve();
+        var restore=!fresh.productId?Promise.resolve()
+          :(fresh.planStockUsed?adjustPlanStock(C.sellproducts,fresh.productId,fresh.planIdx,fresh.planLabel,Number(fresh.qty||0))
+                               :adjustManualStock(fresh.productId,Number(fresh.qty||0)));
         return restore.then(function(){
           return changeBalance(fresh.uid,Number(fresh.price||0),true,"refund-manual-reject",v);
         });
@@ -3418,7 +3501,7 @@ function saveProduct(){
   var priceFile=parseFloat(document.getElementById("pr-pricefile").value);
   var priceHost=parseFloat(document.getElementById("pr-pricehost").value)||0;
   var plans=collectPlans("pr");
-  if(plans===null){ toast("প্ল্যানের নাম আর দাম দুটোই বসান, না হলে ওই প্ল্যানটা মুছে দিন"); return; }
+  if(plans===null){ toast("প্ল্যানের নাম আর দাম বসান (স্টক বসালে সংখ্যা হতে হবে), না হলে ওই প্ল্যানটা মুছে দিন"); return; }
   if(!title){ toast("টাইটেল লিখুন"); return; }
   if((!priceFile||priceFile<=0)&&plans.length) priceFile=Math.min.apply(null,plans.map(function(x){return x.price;}));
   if(!priceFile||priceFile<=0){ toast("কোডিং ফাইলের দাম বসান"); return; }
