@@ -1890,6 +1890,12 @@ function depRow(d,actions,showDel){
     '<button class="btn btn-red" data-act="depreject" data-v="'+d.id+'">❌ রিজেক্ট</button></div>';
   return h+"</div>";
 }
+function autoDepositBtn(){
+  var on=!!S.settings.autoDeposit;
+  return '<button class="btn '+(on?"btn-green":"btn-red")+'" data-act="toggleauto" style="font-size:18px;padding:16px 8px;width:100%">'+
+    (on?"🟢 অটো ডিপোজিট: অন আছে":"🔴 অটো ডিপোজিট: অফ আছে")+'</button>'+
+    '<div class="small" style="margin:4px 0 8px;text-align:center">'+(on?"অফ করতে এই বাটনে ট্যাপ করুন":"অন করতে এই বাটনে ট্যাপ করুন")+' — ট্যাপ করলেই সাথে সাথে সেভ হয়ে যাবে, আলাদা সেভ লাগবে না।</div>';
+}
 function adminDeposits(){
   var pd=pendingDeps();
   var done=S.deposits.length-pd.length;
@@ -1897,10 +1903,9 @@ function adminDeposits(){
   var h='<h2 class="sec">💰 ডিপোজিট ('+pd.length+'টি পেন্ডিং)</h2>';
   h+='<div class="panel"><label class="fl">💰 ডিপোজিট চালু / বন্ধ (বন্ধ থাকলে ইউজার ডিপোজিট করতে পারবে না)</label>'+
      '<label class="switch"><input type="checkbox" id="dep-on" '+(S.settings.depositOn===false?"":"checked")+'><span class="sl"></span></label>'+
-     '<label class="fl">🤖 অটো-ডিপোজিট চালু / বন্ধ (বন্ধ থাকলে আপনি নিজে হাতে কনফার্ম করবেন)</label>'+
-     '<label class="switch"><input type="checkbox" id="dep-auto" '+(S.settings.autoDeposit?"checked":"")+'><span class="sl"></span></label>'+
+     '<label class="fl">🤖 অটো-ডিপোজিট অন / অফ (অফ থাকলে আপনি নিজে হাতে কনফার্ম করবেন)</label>'+autoDepositBtn()+
      '<button class="btn btn-blue" data-act="savedepcontrols">💾 ডিপোজিট সেটিংস সেভ করুন</button></div>';
-  h+='<div class="notice">🤖 অটো-ডিপোজিট '+(S.settings.autoDeposit?"চালু":"বন্ধ")+' আছে। আসল SMS-এর টাকা ও TrxID হুবহু মিললে নিজে নিজে অ্যাপ্রুভ হবে। সন্দেহজনক বা SMS না এলে পেন্ডিং থাকবে — আপনি দেখে সিদ্ধান্ত নিন।'+
+  h+='<div class="notice">🤖 অটো-ডিপোজিট '+(S.settings.autoDeposit?"অন":"অফ")+' আছে। আসল SMS-এর টাকা ও TrxID হুবহু মিললে নিজে নিজে অ্যাপ্রুভ হবে। সন্দেহজনক বা SMS না এলে পেন্ডিং থাকবে — আপনি দেখে সিদ্ধান্ত নিন।'+
      (mins>0?' ⏰ মিল না পেলে '+mins+' মিনিট পর অটো বাতিল হবে (⚙️ অ্যাপ সেটিংস থেকে বদলাতে পারবেন)।':' ⏰ অটো বাতিল বন্ধ আছে — পেন্ডিং থাকবে, আপনি সিদ্ধান্ত নেবেন (⚙️ অ্যাপ সেটিংস থেকে সময় বসাতে পারবেন)।')+'</div>';
   h+= pd.length? pd.map(function(d){return depRow(d,true);}).join("") : '<div class="empty">কোনো পেন্ডিং ডিপোজিট নেই।</div>';
   var ap=S.deposits.filter(function(d){return d.status==="approved";});
@@ -2730,8 +2735,7 @@ function adminSettings(){
      '<div class="small" style="margin-top:5px">যেমন <b>50</b> বসালে ৳৫০-এর নিচে কেউ ডিপোজিট করতে পারবে না, লেখা আসবে "সর্বনিম্ন ৳৫০ ডিপোজিট করতে হবে"। ৳৫০ বা তার উপরে যত খুশি — লক্ষ/কোটি টাকাও — ডিপোজিট করা যাবে, সর্বোচ্চ কোনো সীমা নেই। <b>0 = কোনো সর্বনিম্ন নেই।</b></div>';
   h+='<label class="fl">💰 ডিপোজিট চালু / বন্ধ (বন্ধ থাকলে ইউজার ডিপোজিট করতে পারবে না)</label>'+
      '<label class="switch"><input type="checkbox" id="set-deposit-on" '+(st.depositOn===false?"":"checked")+'><span class="sl"></span></label>';
-  h+='<label class="fl">🤖 অটো-ডিপোজিট (বিকাশ/নগদ SMS মিললে নিজে নিজে অ্যাপ্রুভ; বন্ধ থাকলে আপনি নিজে হাতে কনফার্ম করবেন)</label>'+
-     '<label class="switch"><input type="checkbox" id="set-auto" '+(st.autoDeposit?"checked":"")+'><span class="sl"></span></label>';
+  h+='<label class="fl">🤖 অটো-ডিপোজিট অন / অফ (বিকাশ/নগদ SMS মিললে নিজে নিজে অ্যাপ্রুভ; অফ থাকলে আপনি নিজে হাতে কনফার্ম করবেন)</label>'+autoDepositBtn();
   h+='<label class="fl">⏰ অটো বাতিলের সময় (মিনিট)</label><input id="set-autoreject" type="number" min="0" value="'+esc(st.autoRejectMinutes||0)+'">'+
      '<div class="small" style="margin-top:5px">কত মিনিট পর SMS-এর সাথে মিল না পেলে পেন্ডিং ডিপোজিট অটো বাতিল হবে। <b>0 = অটো বাতিল বন্ধ</b> — পেন্ডিং থাকবে, আপনি নিজে অ্যাপ্রুভ/রিজেক্ট করবেন। মিল পেলে আগেই অটো অ্যাপ্রুভ হয়ে যাবে, বাতিল হবে না।</div>';
   if(S.watcher) h+='<div class="small" style="margin-top:8px">SMS সিস্টেম: '+(S.watcher.alive?"✅ চালু":"⚠️ বন্ধ")+
@@ -2861,9 +2865,19 @@ document.addEventListener("click",function(ev){
     document.body.appendChild(a); a.click(); a.remove();
     toast("⬇️ ব্যাকআপ ফাইল ডাউনলোড হচ্ছে ভাই");
   }
+  else if(act==="toggleauto"){
+    var newAuto=!S.settings.autoDeposit;
+    fsPut(C.settings,"main",{autoDeposit:newAuto},["autoDeposit"]).then(function(){
+      return fsGet(C.settings,"main");
+    }).then(function(st){
+      S.settings.autoDeposit=!!(st&&st.autoDeposit);
+      render();
+      toast(S.settings.autoDeposit?"🟢 অটো ডিপোজিট অন হয়েছে":"🔴 অটো ডিপোজিট অফ হয়েছে");
+    }).catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+  }
   else if(act==="savedepcontrols"){
     fsPut(C.settings,"main",{depositOn:document.getElementById("dep-on").checked,
-      autoDeposit:document.getElementById("dep-auto").checked},["depositOn","autoDeposit"])
+      autoDeposit:!!S.settings.autoDeposit},["depositOn","autoDeposit"])
       .then(function(){ reloadAll("✅ ডিপোজিট সেটিংস সেভ হয়েছে"); })
       .catch(function(e){ toast("সেভ হয়নি: "+e.message); });
   }
@@ -3256,7 +3270,7 @@ function saveSettings(){
       supportLink:document.getElementById("set-support").value.trim(),
       supportText:document.getElementById("set-support-text").value.trim(),
       minDeposit:(function(){var v=parseFloat(document.getElementById("set-mindep").value);return isNaN(v)?50:Math.max(0,v);})(),
-      autoDeposit:document.getElementById("set-auto").checked,
+      autoDeposit:!!S.settings.autoDeposit,
       autoRejectMinutes:Math.max(0,Number(document.getElementById("set-autoreject").value||0)),
       channelLink:document.getElementById("set-channel").value.trim(),
       adsEnabled:false, entryAd:false };
