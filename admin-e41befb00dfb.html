@@ -1117,6 +1117,94 @@ function addSellStock(productId,newPieces){
     return step.then(function(){ return recountSellStock(productId); });
   });
 }
+/* ---------- স্টক থেকে আউট (আইডি বের করে শিট ফাইলে ডাউনলোড) ----------
+   আউট করা পিস স্টক chunk থেকে স্থায়ীভাবে মুছে যায় — কাস্টমারের কাছে
+   আর কখনো যাবে না। প্রতিটা chunk CAS দিয়ে বদলানো হয়, তাই একই সময়ে
+   অর্ডার ডেলিভারি হলেও একই পিস দুই জায়গায় যাবে না। */
+function removeStockPieces(productId,opts){
+  opts=opts||{};
+  var removed=[], tries=0;
+  var wantQty=opts.all?Infinity:Math.max(0,parseInt(opts.qty,10)||0);
+  var targets=null;
+  if(opts.encs){ targets={}; opts.encs.forEach(function(e){ targets[e]=(targets[e]||0)+1; }); }
+  function remainingTargets(){ if(!targets) return 0;
+    return Object.keys(targets).reduce(function(a,k){return a+targets[k];},0); }
+  function done(){ return targets?remainingTargets()<=0:removed.length>=wantQty; }
+  function attempt(){
+    if(done()||tries++>40) return Promise.resolve(removed);
+    return fsQuery(C.sellstock,"productId",productId).then(function(chunks){
+      chunks=chunks.filter(function(c){return c.pieces&&c.pieces.length;})
+        .sort(function(a,b){return String(a.createdAt||"").localeCompare(String(b.createdAt||""));});
+      if(!chunks.length) return removed;
+      var step=Promise.resolve(), progressed=false;
+      chunks.forEach(function(ch){
+        step=step.then(function(){
+          if(done()) return;
+          var keep=[], take=[];
+          (ch.pieces||[]).forEach(function(pc){
+            if(targets){
+              if(targets[pc]>0){ targets[pc]--; take.push(pc); } else keep.push(pc);
+            }else if(removed.length+take.length<wantQty){ take.push(pc); }
+            else keep.push(pc);
+          });
+          if(!take.length) return;
+          var put=keep.length
+            ? fsPut(C.sellstock,ch.id,{pieces:keep},["pieces"],ch._ut)
+            : fsDeleteCas(C.sellstock,ch.id,ch._ut);
+          return put.then(function(){ take.forEach(function(pc){removed.push(pc);}); progressed=true; })
+            .catch(function(){ /* CAS ব্যর্থ: এই chunk-এর take ফেরত দিয়ে আবার চেষ্টা */
+              if(targets) take.forEach(function(pc){ targets[pc]=(targets[pc]||0)+1; }); });
+        });
+      });
+      return step.then(function(){
+        if(done()) return removed;
+        if(!progressed&&targets&&remainingTargets()>0){
+          /* টার্গেট পিস আর স্টকে নেই (আগেই সেল/আউট) — অপেক্ষা করে লাভ নেই */
+          return fsQuery(C.sellstock,"productId",productId).then(function(fresh){
+            var present={};
+            fresh.forEach(function(c){(c.pieces||[]).forEach(function(pc){present[pc]=(present[pc]||0)+1;});});
+            var any=false;
+            Object.keys(targets).forEach(function(k){ if(targets[k]>0&&present[k]>0) any=true; });
+            return any?attempt():removed;
+          });
+        }
+        return attempt();
+      });
+    });
+  }
+  return attempt().then(function(encs){
+    return recountSellStock(productId).then(function(n){ return {encs:encs,left:n}; })
+      .catch(function(){ return {encs:encs,left:null}; });
+  });
+}
+function downloadRemovedStock(productTitle,texts){
+  var rows=texts.map(function(t){ return String(t).split("\t"); });
+  var stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,"-");
+  var name=String(productTitle||"stock").replace(/[^\w\u0980-\u09FF-]+/g,"-")+"-stock-out-"+texts.length+"pcs-"+stamp+".xlsx";
+  var a=document.createElement("a");
+  a.href=URL.createObjectURL(makeXlsxBlob(rows));
+  a.download=name; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },3000);
+  return name;
+}
+function stockRemoveFlow(productId,opts,label){
+  var p=S.sellProducts.filter(function(x){return x.id===productId;})[0];
+  toast("⏳ স্টক থেকে আউট হচ্ছে...");
+  return removeStockPieces(productId,opts).then(function(res){
+    if(!res.encs.length){ toast("⚠️ স্টকে ওই পিস পাওয়া যায়নি — আগেই সেল/আউট হয়ে গেছে"); return; }
+    var texts=[], step=Promise.resolve();
+    res.encs.forEach(function(enc){ step=step.then(function(){
+      return decryptPiece(enc).then(function(t){ texts.push(String(t)); }); }); });
+    return step.then(function(){
+      S.lastRemovedStock={title:p?sellTitle(p):"stock",texts:texts};
+      var fname=downloadRemovedStock(S.lastRemovedStock.title,texts);
+      S.sellStockPieces=null;
+      reloadAll("✅ "+texts.length+" পিস স্টক থেকে আউট — শিট ফাইল ডাউনলোড হচ্ছে ("+fname+")"+
+        (res.left!=null?" • শিট স্টকে বাকি "+res.left+" পিস":""));
+      setTimeout(loadSellStockPieces,600);
+    });
+  }).catch(function(e){ toast("আউট হয়নি: "+e.message); });
+}
 function parseStockText(text,isCsv){
   var lines=String(text||"").split(/\r?\n/), out=[];
   lines.forEach(function(ln,i){
@@ -2373,6 +2461,17 @@ function adminSellStock(){
      '<button class="copybtn" data-act="addmanualstock" data-v="'+p.id+'">➕ এই সংখ্যা যোগ করুন</button></div>'+
      '<label class="fl">🤝 সেলের ধরন</label><div class="small">এখন: <b>'+(p.mode==="manual"?"🟣🤝 ম্যানুয়ালি হাতে সেল":"🟢⚡ অটোমেটিক সেল")+'</b></div>'+
      '<button class="btn btn-blue" data-act="togglesellmode" data-v="'+p.id+'">🟣🤝 ম্যানুয়ালি সেল চালু/বন্ধ</button></div>';
+h+='<div class="panel" style="border:1px solid rgba(239,68,68,.55)"><div style="font-weight:700">🔴📤 স্টক থেকে আউট করুন (আইডি বের করে নিন)</div>'+
+     '<div class="small" style="margin:5px 0">যত পিস চান স্টক থেকে বের করে নিতে পারবেন। আউট করা আইডিগুলো <b>গুগল শিট ফাইলে (.xlsx) ডাউনলোড</b> হবে, আর ওই আইডি স্টক থেকে <b>স্থায়ীভাবে মুছে যাবে — কাস্টমারের কাছে আর যাবে না</b>। সিরিয়াল অনুযায়ী উপর থেকে আউট হবে।</div>'+
+     '<label class="fl">কত পিস আউট করবেন</label>'+
+     '<input id="stock-remove-qty" type="number" inputmode="numeric" min="1" placeholder="যেমন: 100 (স্টকে '+sellSheetStock(p)+' পিস আছে)">'+
+     '<button class="btn btn-red" data-act="removestockqty" data-v="'+p.id+'">📤 এই পরিমাণ আউট করে শিট ফাইল ডাউনলোড করুন</button>'+
+     '<div class="rowbtns"><button class="copybtn" style="background:#ef4444;color:#fff" data-act="removestockselected" data-v="'+p.id+'">☑️ টিক দেওয়া পিস আউট করুন</button>'+
+     '<button class="copybtn" style="background:#ef4444;color:#fff" data-act="removestocksearch" data-v="'+p.id+'">🔎 সার্চে পাওয়া সব আউট করুন</button></div>'+
+     '<div class="small">নিচের লিস্টে পিসের পাশে টিক দিয়ে, অথবা সার্চ বক্সে লিখে খুঁজে, শুধু ওই আইডিগুলোই আউট করতে পারবেন।</div>'+
+     (S.lastRemovedStock&&S.lastRemovedStock.texts&&S.lastRemovedStock.texts.length
+       ?'<button class="btn btn-blue" data-act="redownloadremoved">📥 শেষ আউট করা '+S.lastRemovedStock.texts.length+' পিস আবার ডাউনলোড করুন</button>':"")+
+     '</div>';
   h+='<h2 class="sec">📦 শিট স্টকের পিসগুলো (সিরিয়াল অনুযায়ী — বিক্রি হলে উপর থেকে কমে)</h2>';
   if(S.sellStockPieces&&S.sellStockPieces.length)
     h+='<input id="stock-search" type="search" placeholder="🔎 আইডি/পিস খুঁজুন..." oninput="filterStockPieces(this.value)" style="margin:6px 0">'
@@ -2380,9 +2479,9 @@ function adminSellStock(){
   if(S.sellStockPieces===null) h+='<div class="empty">লোড হচ্ছে...</div>';
   else if(!S.sellStockPieces.length) h+='<div class="empty">শিট স্টক খালি। উপরে ফাইল দিয়ে বা হাতে লিখে স্টক যোগ করুন।</div>';
   else{
-    h+='<button class="btn btn-red" data-act="clearstock" data-v="'+p.id+'">🗑 সব শিট স্টক মুছুন ('+S.sellStockPieces.length+' পিস)</button>';
+    h+='<button class="btn btn-red" data-act="clearstock" data-v="'+p.id+'">🗑 সব শিট স্টক আউট করে ফাইল ডাউনলোড করুন ('+S.sellStockPieces.length+' পিস)</button>';
     h+=S.sellStockPieces.slice(0,300).map(function(pc,i){
-      return '<div class="listrow stockpiece" data-search="'+esc(String(pc.text).toLowerCase())+'"><div class="grow"><div class="ss" style="word-break:break-all">'+(i+1)+". "+esc(pc.text)+'</div></div>'+
+      return '<div class="listrow stockpiece" data-search="'+esc(String(pc.text).toLowerCase())+'"><input type="checkbox" class="stockpick" value="'+i+'" style="width:22px;height:22px;flex:none"><div class="grow"><div class="ss" style="word-break:break-all">'+(i+1)+". "+esc(pc.text)+'</div></div>'+
         '<button class="copybtn" style="background:#ef4444;color:#fff" data-act="delstockpiece" data-v="'+pc.chunkId+":"+pc.index+'">মুছুন</button></div>';
     }).join("");
     if(S.sellStockPieces.length>300) h+='<div class="small">প্রথম ৩০০ পিস দেখানো হচ্ছে, মোট '+S.sellStockPieces.length+' পিস।</div>';
@@ -2403,7 +2502,7 @@ function loadSellStockPieces(){
   fsQuery(C.sellstock,"productId",pid).then(function(chunks){
     chunks.sort(function(a,b){return String(a.createdAt||"").localeCompare(String(b.createdAt||""));});
     var out=[];
-    chunks.forEach(function(ch){ (ch.pieces||[]).forEach(function(t,i){ out.push({chunkId:ch.id,index:i,text:t}); }); });
+    chunks.forEach(function(ch){ (ch.pieces||[]).forEach(function(t,i){ out.push({chunkId:ch.id,index:i,text:t,enc:t}); }); });
     var step=Promise.resolve();
     out.forEach(function(pc){ step=step.then(function(){
       return decryptPiece(pc.text).then(function(t){ pc.text=String(t).split("\t").join(" | "); }); }); });
@@ -3482,6 +3581,39 @@ document.addEventListener("click",function(ev){
       setTimeout(loadSellStockPieces,600);
     }).catch(function(e){ toast("স্টক যোগ হয়নি: "+e.message); });
   }
+else if(act==="removestockqty"){
+    var rq=parseInt((document.getElementById("stock-remove-qty")||{}).value,10);
+    if(!rq||rq<1){ toast("কত পিস আউট করবেন, সংখ্যাটা লিখুন ভাই"); return; }
+    var prq=S.sellProducts.filter(function(x){return x.id===v;})[0];
+    var avail=prq?sellSheetStock(prq):0;
+    if(avail<=0){ toast("শিট স্টক খালি ভাই — আউট করার পিস নেই"); return; }
+    if(rq>avail){ toast("শিট স্টকে আছে মাত্র "+avail+" পিস"); return; }
+    if(!confirm(rq+" পিস স্টক থেকে আউট করবেন?\nআইডিগুলো শিট ফাইলে ডাউনলোড হবে, আর স্টক থেকে স্থায়ীভাবে মুছে যাবে — কাস্টমারের কাছে যাবে না।")) return;
+    stockRemoveFlow(v,{qty:rq});
+  }
+  else if(act==="removestockselected"){
+    var encs=[];
+    Array.prototype.forEach.call(document.querySelectorAll(".stockpick:checked"),function(cb){
+      var pc=(S.sellStockPieces||[])[parseInt(cb.value,10)];
+      if(pc&&pc.enc) encs.push(pc.enc);
+    });
+    if(!encs.length){ toast("আগে নিচের লিস্টে পিসের পাশে টিক দিন ভাই"); return; }
+    if(!confirm(encs.length+" পিস (টিক দেওয়া) স্টক থেকে আউট করবেন?\nশিট ফাইলে ডাউনলোড হবে, স্টক থেকে স্থায়ীভাবে মুছে যাবে।")) return;
+    stockRemoveFlow(v,{encs:encs});
+  }
+  else if(act==="removestocksearch"){
+    var q=String((document.getElementById("stock-search")||{}).value||"").trim().toLowerCase();
+    if(!q){ toast("আগে নিচে সার্চ বক্সে আইডি লিখে খুঁজুন ভাই"); return; }
+    var sencs=(S.sellStockPieces||[]).filter(function(pc){
+      return String(pc.text).toLowerCase().indexOf(q)>=0; }).map(function(pc){return pc.enc;}).filter(Boolean);
+    if(!sencs.length){ toast("সার্চে কোনো পিস পাওয়া যায়নি"); return; }
+    if(!confirm("সার্চে পাওয়া "+sencs.length+" পিস স্টক থেকে আউট করবেন?\nশিট ফাইলে ডাউনলোড হবে, স্টক থেকে স্থায়ীভাবে মুছে যাবে।")) return;
+    stockRemoveFlow(v,{encs:sencs});
+  }
+  else if(act==="redownloadremoved"){
+    if(S.lastRemovedStock&&S.lastRemovedStock.texts.length)
+      downloadRemovedStock(S.lastRemovedStock.title,S.lastRemovedStock.texts);
+  }
   else if(act==="delstockpiece"){
     var sp=String(v).split(":"), chunkId=sp[0], idx=parseInt(sp[1],10);
     if(!confirm("এই পিসটা স্টক থেকে মুছবেন?")) return;
@@ -3494,13 +3626,9 @@ document.addEventListener("click",function(ev){
       .catch(function(e){ toast("মোছা যায়নি: "+e.message); });
   }
   else if(act==="clearstock"){
-    if(!confirm("⚠️ এই প্রোডাক্টের সব স্টক মুছে ফেলবেন?")) return;
-    if(!confirm("একদম নিশ্চিত তো ভাই? সব স্টক মুছে যাবে।")) return;
-    fsQuery(C.sellstock,"productId",v).then(function(chunks){
-      return Promise.all(chunks.map(function(ch){ return fsDelete(C.sellstock,ch.id); }));
-    }).then(function(){ return fsPut(C.sellproducts,v,{stockCount:0},["stockCount"]); })
-      .then(function(){ S.sellStockPieces=[]; reloadAll("🗑 সব স্টক মুছে ফেলা হয়েছে"); })
-      .catch(function(e){ toast("মোছা যায়নি: "+e.message); });
+    if(!confirm("⚠️ এই প্রোডাক্টের সব শিট স্টক আউট করবেন? আইডিগুলো শিট ফাইলে ডাউনলোড হবে, স্টক খালি হয়ে যাবে।")) return;
+    if(!confirm("একদম নিশ্চিত তো ভাই? সব পিস স্টক থেকে বের হয়ে যাবে, কাস্টমারের কাছে যাবে না।")) return;
+    stockRemoveFlow(v,{all:true});
   }
   else if(act==="savesettings"){ saveSettings(); }
 });
