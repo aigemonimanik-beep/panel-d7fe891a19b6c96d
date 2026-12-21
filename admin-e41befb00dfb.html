@@ -4218,14 +4218,38 @@ function licCard(l){
     '<div class="small">📱 '+esc(l.model||"ডিভাইস জানা নেই")+
     (l.createdAt?' • আবেদন: '+fmtDate(new Date(l.createdAt).toISOString()):'')+
     (l.expiresAt?' • মেয়াদ শেষ: '+fmtDate(new Date(l.expiresAt).toISOString()):'')+'</div>'+
+    licIdentityHtml(l)+
     '<div class="rowbtns"><button class="btn btn-green" data-act="licapprove" data-v="'+esc(l.id)+'">✅ অ্যাপ্রুভ (দিন অনুযায়ী)</button>'+
     '<button class="btn btn-main" data-act="licunlimited" data-v="'+esc(l.id)+'">♾️ আনলিমিটেড</button></div>'+
     '<div class="rowbtns"><button class="btn btn-ghost" data-act="licextend" data-v="'+esc(l.id)+'">➕ মেয়াদ বাড়ান</button>'+
     '<button class="btn btn-ghost" data-act="licreduce" data-v="'+esc(l.id)+'">➖ মেয়াদ কমান</button></div>'+
     '<div class="rowbtns"><button class="btn btn-main" data-act="licreset" data-v="'+esc(l.id)+'">🔄 রিসেট (আজ থেকে নতুন মেয়াদ)</button></div>'+
+    (l.changeRequest?'<div class="rowbtns"><button class="btn btn-green" data-act="licapprovechange" data-v="'+esc(l.id)+'">✅ নতুন অ্যাপ/বট অনুমোদন</button>'+
+    '<button class="btn btn-ghost" data-act="licrejectchange" data-v="'+esc(l.id)+'">❌ বদল বাতিল</button></div>':'')+
     '<div class="rowbtns"><button class="btn btn-red" data-act="licreject" data-v="'+esc(l.id)+'">❌ রিজেক্ট</button>'+
     '<button class="btn btn-red" data-act="licrevoke" data-v="'+esc(l.id)+'">🚫 বন্ধ করুন</button></div>';
   return h+'</div>'; }
+function licNormBot(v){ return String(v||"").trim().toLowerCase().replace("https://t.me/","").replace("http://t.me/","").replace("t.me/","").replace("@","").split("/")[0].split("?")[0]; }
+function licAppHash(appName,bot,link,num){
+  var msg="MNAPP1|"+String(appName||"").trim().toLowerCase()+"|"+licNormBot(bot)+"|"+
+    String(link||"").trim().toLowerCase().replace(/\/$/,"")+"|"+String(num||"").replace(/[^0-9+]/g,"");
+  return crypto.subtle.digest("SHA-256",new TextEncoder().encode(msg)).then(function(h){
+    return Array.from(new Uint8Array(h)).map(function(b){return b.toString(16).padStart(2,"0");}).join(""); }); }
+function licIdentityHtml(l){
+  var h="";
+  if(l.appName||l.botUsername||l.miniAppLink||l.payNumber||l.buyerTg){
+    h+='<div class="small">🪪 পারমিশন আবেদন — কোন অ্যাপের জন্য:</div>'+
+      (l.appName?'<div class="small">📱 মিনি অ্যাপ: <b>'+esc(l.appName)+'</b></div>':"")+
+      (l.botUsername?'<div class="small">🤖 বট: <a href="https://t.me/'+esc(licNormBot(l.botUsername))+'" target="_blank">@'+esc(licNormBot(l.botUsername))+'</a></div>':"")+
+      (l.miniAppLink?'<div class="small">🔗 লিংক: '+esc(l.miniAppLink)+'</div>':"")+
+      (l.payNumber?'<div class="small">💳 বিকাশ/নগদ: '+esc(l.payNumber)+'</div>':"")+
+      (l.buyerTg?'<div class="small">✈️ ক্রেতা: <a href="https://t.me/'+esc(licNormBot(l.buyerTg))+'" target="_blank">@'+esc(licNormBot(l.buyerTg))+'</a></div>':"");
+  } else h+='<div class="small">⚠️ অ্যাপ/বটের তথ্য এখনো দেয়নি (পুরনো আবেদন)</div>';
+  var c=l.changeRequest;
+  if(c) h+='<div class="small" style="color:#b45309">🔁 বদলের আবেদন: 📱 '+esc(c.appName||"")+
+    ' • 🤖 @'+esc(licNormBot(c.botUsername))+(c.miniAppLink?' • 🔗 '+esc(c.miniAppLink):"")+
+    (c.payNumber?' • 💳 '+esc(c.payNumber):"")+'</div>';
+  return h; }
 function adminLicenses(){
   var all=(S.licenses||[]).filter(function(l){return l.id!=="_signing";})
     .sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
@@ -4234,7 +4258,7 @@ function adminLicenses(){
   var other=all.filter(function(l){return l.status!=="pending"&&l.status!=="approved";});
   var tab=S.licTab==="approved"?"approved":(S.licTab==="other"?"other":"pending");
   var h='<h2 class="sec">🪪 SMS অ্যাপ লাইসেন্স কন্ট্রোল</h2>'+
-   '<div class="notice">ক্রেতা অ্যাপ ইনস্টল করে লাইসেন্স কিটা সাপোর্টে পাঠাবে। কিটা এখানে বসিয়ে বা নিচের কার্ড থেকে অ্যাপ্রুভ করুন — অ্যাপ নিজে নিজে খুলে যাবে। মেয়াদ শেষ/বন্ধ করলে অ্যাপ আবার লক হয়ে যাবে।</div>'+
+   '<div class="notice">ক্রেতা অ্যাপ থেকে তার মিনি অ্যাপ/বটের তথ্য দিয়ে পারমিশনের আবেদন করবে আর লাইসেন্স কিটা সাপোর্টে পাঠাবে। কার্ডে কোন অ্যাপ/বটের জন্য আবেদন তা দেখে অ্যাপ্রুভ করুন — লাইসেন্স ওই অ্যাপ/বটের সঙ্গেই বাঁধা থাকবে, অ্যাপ + ডকুমেন্ট/API নিজে নিজে আনলক হবে। অন্য অ্যাপে নিতে চাইলে বদলের আবেদন আসবে, অনুমোদন দিলে বদলাবে। মেয়াদ শেষ/বন্ধ করলে অ্যাপ আবার লক হয়ে যাবে।</div>'+
    '<label class="fl">🪪 লাইসেন্স কি (ক্রেতার পাঠানো)</label>'+
    '<input id="lic-key-input" type="text" placeholder="MN-XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase">'+
    '<label class="fl">📅 কত দিনের পারমিশন?</label>'+
@@ -4246,7 +4270,7 @@ function adminLicenses(){
    '<div class="rowbtns"><button class="btn '+(tab==="pending"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="pending">⏳ পেন্ডিং ('+pend.length+')</button>'+
    '<button class="btn '+(tab==="approved"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="approved">✅ অ্যাপ্রুভ করা ('+appr.length+')</button>'+
    '<button class="btn '+(tab==="other"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="other">❌ রিজেক্ট/বন্ধ ('+other.length+')</button></div>'+
-   '<input id="lic-search" type="search" placeholder="🔎 লাইসেন্স কি / ফোনের নাম দিয়ে সার্চ" oninput="filterLicenses(this.value)" style="margin:6px 0">'+
+   '<input id="lic-search" type="search" placeholder="🔎 লাইসেন্স কি / অ্যাপের নাম / বট / নম্বর দিয়ে সার্চ" oninput="filterLicenses(this.value)" style="margin:6px 0">'+
    '<div id="lic-list">';
   var list=tab==="pending"?pend:(tab==="approved"?appr:other);
   if(!list.length) h+='<div class="empty">এখানে এখন কিছু নেই ভাই।</div>';
@@ -4272,13 +4296,16 @@ function licSigningKey(){
       return crypto.subtle.importKey("pkcs8",priv,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
     }); }); }
 function licSignAndSave(key,fields){
-  return licSigningKey().then(function(pk){
-    var msg=licCanonical(key,fields.status,fields.expiresAt||0,fields.issuedAt,fields.nonce);
+  return licAppHash(fields.appName,fields.botUsername,fields.miniAppLink,fields.payNumber)
+  .then(function(appHash){
+    fields.appHash=appHash; fields.sigVersion=2;
+    return licSigningKey().then(function(pk){
+    var msg="MNLIC2|"+key+"|"+fields.status+"|"+(fields.expiresAt||0)+"|"+fields.issuedAt+"|"+fields.nonce+"|"+appHash;
     return crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pk,new TextEncoder().encode(msg));
   }).then(function(sig){
     fields.sig=b64enc(sig);
     return fsPut(C.licenses,key,fields,Object.keys(fields));
-  }); }
+  }); }); }
 function licSet(key,mode){
   key=String(key||"").trim().toUpperCase();
   if(!/^MN-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(key)){
@@ -4295,6 +4322,26 @@ function licSet(key,mode){
     else exp=Math.max(now,cur.expiresAt-days*86400000); }
   else if(mode==="reject") status="rejected";
   else if(mode==="revoke") status="revoked";
+  if(mode==="approvechange"||mode==="rejectchange"){
+    if(!cur.changeRequest){ toast("বদলের আবেদন নেই ভাই"); return; }
+    if(mode==="rejectchange"){
+      if(!confirm(key+" — বদলের আবেদন বাতিল করবেন? পুরনো অ্যাপেই চালু থাকবে।")) return;
+      fsPut(C.licenses,key,{changeRequest:null,updatedAt:now},["changeRequest","updatedAt"])
+        .then(function(){ reloadAll("✅ বদল বাতিল হয়েছে ভাই"); })
+        .catch(function(e){ toast("হয়নি: "+e.message); });
+      return;
+    }
+    if(!confirm(key+" — নতুন অ্যাপ/বট ("+(cur.changeRequest.appName||"")+" / @"+licNormBot(cur.changeRequest.botUsername)+") অনুমোদন করবেন? লাইসেন্স নতুনটার সঙ্গে বাঁধা হবে।")) return;
+    var cf={deviceKey:key,status:"approved",expiresAt:cur.expiresAt||0,issuedAt:now,
+      nonce:Math.random().toString(36).slice(2)+now.toString(36),updatedAt:now,
+      appName:cur.changeRequest.appName||"",botUsername:licNormBot(cur.changeRequest.botUsername),
+      miniAppLink:cur.changeRequest.miniAppLink||"",payNumber:cur.changeRequest.payNumber||"",
+      buyerTg:cur.changeRequest.buyerTg||cur.buyerTg||"",changeRequest:null};
+    licSignAndSave(key,cf).then(function(){ S.licTab="approved";
+      reloadAll("✅ নতুন অ্যাপ/বট অনুমোদিত ভাই — ক্রেতার অ্যাপে আনলক হবে"); })
+      .catch(function(e){ toast("হয়নি: "+e.message); });
+    return;
+  }
   var conf={approve:key+" — "+days+" দিনের জন্য অ্যাপ্রুভ করবেন?",
     unlimited:key+" — আনলিমিটেড পারমিশন দেবেন?",
     reset:key+" — রিসেট করে আজ থেকে নতুন "+days+" দিনের মেয়াদ দেবেন? পুরনো মেয়াদ বাদ যাবে।",
@@ -4305,7 +4352,8 @@ function licSet(key,mode){
   if(!confirm(conf)) return;
   var fields={deviceKey:key,status:status,expiresAt:status==="approved"?exp:0,
     issuedAt:now,nonce:Math.random().toString(36).slice(2)+now.toString(36),
-    updatedAt:now};
+    updatedAt:now,appName:cur.appName||"",botUsername:cur.botUsername||"",
+    miniAppLink:cur.miniAppLink||"",payNumber:cur.payNumber||"",buyerTg:cur.buyerTg||""};
   if(!cur.createdAt) fields.createdAt=now;
   var done=function(){ S.licTab=status==="approved"?"approved":"other";
     reloadAll(status==="approved"?"✅ লাইসেন্স চালু হয়েছে ভাই — ক্রেতার অ্যাপ নিজে খুলবে":"✅ হয়ে গেছে ভাই"); };
@@ -4467,6 +4515,8 @@ document.addEventListener("click",function(ev){
   else if(act==="licreset"){ licSet(v,"reset"); }
   else if(act==="licreduce"){ licSet(v,"reduce"); }
   else if(act==="licreject"){ licSet(v,"reject"); }
+  else if(act==="licapprovechange"){ licSet(v,"approvechange"); }
+  else if(act==="licrejectchange"){ licSet(v,"rejectchange"); }
   else if(act==="licrevoke"){ licSet(v,"revoke"); }
   else if(act==="licapproveinput"){ licSet((document.getElementById("lic-key-input")||{}).value,"approve"); }
   else if(act==="licunlimitedinput"){ licSet((document.getElementById("lic-key-input")||{}).value,"unlimited"); }
