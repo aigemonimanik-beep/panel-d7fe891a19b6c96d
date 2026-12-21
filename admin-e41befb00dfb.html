@@ -299,6 +299,16 @@ textarea{min-height:74px;resize:vertical}
 .depvideo-playbig.hide{display:none}
 .depvideo-minibtns{display:flex;gap:8px;margin-top:7px}
 .depvideo-minibtns .btn{flex:1;padding:6px 4px;font-size:12.5px;border-radius:10px;margin:0}
+.depvideo-stage{background:#000}
+.depvideo-stage:fullscreen,.depvideo-stage:-webkit-full-screen{width:100%;height:100%;background:#000}
+.depvideo-stage:fullscreen video,.depvideo-stage:fullscreen iframe,.depvideo-stage:fullscreen .depvideo-ph,.depvideo-stage:-webkit-full-screen video,.depvideo-stage:-webkit-full-screen iframe,.depvideo-stage:-webkit-full-screen .depvideo-ph{width:100%;height:100%;aspect-ratio:auto;border:none;border-radius:0;object-fit:contain;background:#000}
+.depvideo-box video:fullscreen,.depvideo-box iframe:fullscreen{width:100%;height:100%;aspect-ratio:auto;border:none;border-radius:0;object-fit:contain;background:#000}
+.depvideo-stage.pseudo{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;z-index:99999;background:#000}
+.depvideo-stage.pseudo video,.depvideo-stage.pseudo iframe,.depvideo-stage.pseudo .depvideo-ph{width:100%;height:100%;aspect-ratio:auto;border:none;border-radius:0;object-fit:contain;background:#000}
+.depvideo-stage.pseudo .depvideo-ph img{object-fit:contain;border-radius:0}
+.depvideo-fsexit{display:none;position:absolute;top:10px;right:10px;z-index:5;width:40px;height:40px;border:1.5px solid rgba(255,215,106,.8);border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-size:18px;font-weight:800;cursor:pointer;align-items:center;justify-content:center;font-family:inherit}
+.depvideo-stage:fullscreen .depvideo-fsexit,.depvideo-stage:-webkit-full-screen .depvideo-fsexit,.depvideo-stage.pseudo .depvideo-fsexit{display:flex}
+body.depvideolock{overflow:hidden}
 .coverthumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .coverthumb{width:86px;text-align:center}
 .coverthumb img{width:86px;height:56px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
@@ -968,10 +978,54 @@ function loadDepVideoFile(autoplay){
   return S.depVideoLoading;
 }
 function bindDepVideo(){
+  if(!document.querySelector(".depvideo-stage.pseudo")) document.body.classList.remove("depvideolock");
+  if(!window._depFsBound){ window._depFsBound=true;
+    ["fullscreenchange","webkitfullscreenchange","mozfullscreenchange","MSFullscreenChange"].forEach(function(ev){
+      document.addEventListener(ev,function(){ if(!depVideoFsEl()){ depVideoUnlockOrient(); depVideoPseudo(false); } }); }); }
   var ve=document.getElementById("dep-video-el"), pb=document.getElementById("dep-video-play");
   if(!ve||ve.tagName!=="VIDEO") return;
   var sync=function(){ if(pb) pb.classList.toggle("hide",!ve.paused&&!ve.ended); };
   ve.addEventListener("play",sync); ve.addEventListener("pause",sync); ve.addEventListener("ended",sync); sync();
+}
+function depVideoFsEl(){ return document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement||null; }
+function depVideoLockOrient(ve){ try{ var o=window.screen&&screen.orientation;
+  if(o&&o.lock){ var portrait=!!(ve&&ve.videoWidth&&ve.videoHeight&&ve.videoHeight>ve.videoWidth);
+    var pr=o.lock(portrait?"portrait":"landscape"); if(pr&&pr.catch) pr.catch(function(){}); } }catch(e){} }
+function depVideoUnlockOrient(){ try{ if(window.screen&&screen.orientation&&screen.orientation.unlock) screen.orientation.unlock(); }catch(e){} }
+function depVideoPseudo(on){ var stg=document.getElementById("dep-video-stage"); if(!stg) return;
+  stg.classList.toggle("pseudo",!!on); document.body.classList.toggle("depvideolock",!!on);
+  if(on){ try{ var tg=window.Telegram&&window.Telegram.WebApp; if(tg&&tg.expand) tg.expand(); }catch(e){} } }
+function exitDepVideoFs(){ S.depVideoFsTry=0; depVideoPseudo(false); depVideoUnlockOrient();
+  var ex=document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen;
+  if(depVideoFsEl()&&ex){ try{ var pr=ex.call(document); if(pr&&pr.catch) pr.catch(function(){}); }catch(e){} } }
+function enterDepVideoFs(){
+  var ve=document.getElementById("dep-video-el"), stg=document.getElementById("dep-video-stage");
+  if(!stg){ return; }
+  if(ve&&ve.play) ve.play().catch(function(){});
+  var tryId=Date.now(); S.depVideoFsTry=tryId;
+  var fallback=function(){ if(S.depVideoFsTry===tryId&&!depVideoFsEl()){ depVideoPseudo(true); depVideoLockOrient(ve); } };
+  var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  if(isIOS&&ve&&ve.tagName==="VIDEO"&&ve.webkitEnterFullscreen){
+    try{ ve.webkitEnterFullscreen(); return; }catch(e){}
+  }
+  var req=stg.requestFullscreen||stg.webkitRequestFullscreen||stg.mozRequestFullScreen||stg.msRequestFullscreen;
+  if(req){
+    try{
+      var pr=stg.requestFullscreen?stg.requestFullscreen({navigationUI:"hide"}):req.call(stg);
+      if(pr&&pr.then){
+        pr.then(function(){ depVideoLockOrient(ve); }).catch(function(){
+          try{ var pr2=stg.requestFullscreen();
+            if(pr2&&pr2.then) pr2.then(function(){ depVideoLockOrient(ve); }).catch(fallback);
+            else setTimeout(fallback,350);
+          }catch(e){ fallback(); }
+        });
+      }else setTimeout(function(){ if(depVideoFsEl()) depVideoLockOrient(ve); else fallback(); },350);
+    }catch(e){ fallback(); }
+  }else if(ve&&ve.webkitEnterFullscreen){
+    try{ ve.webkitEnterFullscreen(); }catch(e){ fallback(); }
+  }else fallback();
+  /* টেলিগ্রাম ওয়েবভিউতে আসল ফুলস্ক্রিন চুপচাপ না হলে পুরো স্ক্রিনের পর্দা আসবে */
+  setTimeout(fallback,650);
 }
 function depositVideoHtml(){
   var st=S.settings||{};
@@ -985,7 +1039,7 @@ function depositVideoHtml(){
   var yt=depVideoYtId(url), inner="", overlay="";
   if(file||depVideoIsDirect(url)){
     var src=file?(S.depVideoBlobUrl||(file.indexOf("data:")===0?file:"")):url;
-    if(src){ inner='<video id="dep-video-el" src="'+esc(src)+'" controls playsinline preload="metadata"></video>'; }
+    if(src){ inner='<video id="dep-video-el" src="'+esc(src)+'" controls playsinline webkit-playsinline preload="metadata"></video>'; }
     else{ inner='<div class="depvideo-ph">'+(S.depVideoLoadFail?"ভিডিওটা লোড হয়নি — মাঝের প্লে বাটনে ট্যাপ করুন":"⏳ ভিডিও লোড হচ্ছে...")+'</div>';
       if(!S.depVideoLoadFail) loadDepVideoFile(false); }
     overlay='<button class="depvideo-playbig" id="dep-video-play" data-act="depvideo" title="ভিডিও চালু / বন্ধ">▶</button>';
@@ -999,7 +1053,7 @@ function depositVideoHtml(){
       '<div class="depvideo-ss">ট্যাপ করলে ভিডিও নতুন পেজে খুলবে।</div></div></div>';
   }
   return '<div class="depvideo-box"><div style="font-weight:800;font-size:16px;margin-bottom:7px">🎬 কিভাবে ডিপোজিট / পেমেন্ট করবেন — ভিডিওটা দেখে সেইভাবে করুন</div>'+
-    '<div class="depvideo-stage">'+inner+overlay+'</div>'+
+    '<div class="depvideo-stage" id="dep-video-stage">'+inner+overlay+'<button class="depvideo-fsexit" data-act="depvideofsexit" aria-label="ফুলস্ক্রিন বন্ধ করুন" title="ফুলস্ক্রিন বন্ধ করুন">✕</button></div>'+
     '<div class="depvideo-minibtns"><button class="btn btn-blue" data-act="depvideofs">⛶ বড় স্ক্রিনে (ফুলস্ক্রিন) দেখুন</button>'+
     '<button class="btn btn-ghost" data-act="depvideoclose">✕ ভিডিও বন্ধ করুন</button></div></div>';
 }
@@ -4064,17 +4118,17 @@ else if(act==="adjchip"){
     else if(_url){ window.open(/^https?:\/\//i.test(_url)?_url:("https://"+_url),"_blank"); }
   }
   else if(act==="depvideoreopen"){ captureDepForm(); S.depVideoClosed=false; render(); }
-  else if(act==="depvideoclose"){ captureDepForm();
+  else if(act==="depvideoclose"){ exitDepVideoFs(); captureDepForm();
     var _vc=document.getElementById("dep-video-el"); if(_vc&&_vc.pause) _vc.pause();
     S.depVideoOn=false; S.depVideoClosed=true; render(); }
+  else if(act==="depvideofsexit"){ exitDepVideoFs(); }
   else if(act==="depvideofs"){
     var ve3=document.getElementById("dep-video-el");
-    if(ve3){
-      if(ve3.requestFullscreen) ve3.requestFullscreen().catch(function(){});
-      else if(ve3.webkitEnterFullscreen) ve3.webkitEnterFullscreen();
-      else if(ve3.webkitRequestFullscreen) ve3.webkitRequestFullscreen();
-      if(ve3.play) ve3.play().catch(function(){});
-    }else{ S.depVideoLoadFail=false; loadDepVideoFile(true); }
+    var _st3=S.settings||{}, _url3=String(_st3.depositVideoUrl||"").trim();
+    if(ve3){ enterDepVideoFs(); }
+    else if(depVideoYtId(_url3)&&!S.depVideoOn){ captureDepForm(); S.depVideoOn=true; render(); enterDepVideoFs(); }
+    else{ S.depVideoLoadFail=false; toast("⏳ ভিডিও লোড হচ্ছে...");
+      loadDepVideoFile(true).then(function(){ enterDepVideoFs(); }); }
   }
   else if(act==="downloadremaining"){ downloadRemainingStock(v); }
   else if(act==="savesettings"){ saveSettings(); }
