@@ -322,6 +322,26 @@ body.depvideolock{overflow:hidden}
 .coverslot img{width:100%;max-height:62px;object-fit:cover;border-radius:8px;display:block;margin:4px 0}
 .coverslot .csempty{font-size:12.5px;opacity:.85;margin:4px 0}
 .sheetlinkbox{background:rgba(16,185,129,.13);border:1px solid rgba(16,185,129,.55);border-radius:13px;padding:10px 12px;margin:9px 0;font-size:13px;line-height:1.55;word-break:break-all}
+
+.stocksheetcard{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid rgba(52,211,153,.65);background:linear-gradient(135deg,rgba(6,95,70,.55),rgba(30,58,138,.55));color:#fff;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-family:inherit;cursor:pointer}
+.stocksheetcard .ic{font-size:24px;flex:none}
+.stocksheetcard .tt{font-weight:800;font-size:15px;line-height:1.25}
+.stocksheetcard .ss{font-size:12px;color:#c7f9e5;line-height:1.35;margin-top:2px}
+.stocksheetcard .go{margin-left:auto;font-size:20px;flex:none}
+.stockgridwrap{overflow:auto;max-height:62vh;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:#fff;color:#111;margin:8px 0;-webkit-overflow-scrolling:touch}
+.stockgrid{border-collapse:collapse;min-width:100%;font-size:13px}
+.stockgrid th,.stockgrid td{border:1px solid #d1d5db;padding:0;min-width:118px;max-width:220px}
+.stockgrid th{background:#e8eef7;color:#374151;font-weight:700;text-align:center;padding:6px 4px;position:sticky;top:0;z-index:2}
+.stockgrid th.rownum,.stockgrid td.rownum{min-width:42px;width:42px;max-width:42px;background:#e8eef7;color:#4b5563;text-align:center;font-weight:700;padding:6px 2px;position:sticky;left:0;z-index:1}
+.stockgrid td.cell{padding:6px 7px;word-break:break-all;vertical-align:top;background:#fff}
+.stockgrid tr:nth-child(even) td.cell{background:#f8fafc}
+.stockgrid input{width:100%;min-width:112px;border:none;border-radius:0;background:transparent;color:#111;padding:7px;font-size:13px;font-family:inherit;outline:none;margin:0}
+.stockgrid input:focus{background:#dbeafe;box-shadow:inset 0 0 0 2px #2563eb}
+.stockgrid td.actcell{min-width:74px;width:74px;text-align:center;background:#fff;padding:4px}
+.stockcounts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin:8px 0}
+.stockcount{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:12px;padding:8px 6px;text-align:center}
+.stockcount .v{font-size:19px;font-weight:900;color:#ffd76a}
+.stockcount .l{font-size:11.5px;color:#cfc9f5;line-height:1.3}
 </style>
 </head>
 <body>
@@ -347,7 +367,7 @@ var C = { settings:"devstore_settings", cats:"devstore_categories", products:"de
   messages:"devstore_messages", msgfiles:"devstore_msgfiles",
   sellcats:"devstore_sellcats", sellproducts:"devstore_sellproducts", sellstock:"devstore_sellstock" };
 var S = { settings:{}, cats:[], products:[], payments:[], users:[], deposits:[], orders:[],
-  sellCats:[], sellProducts:[], sellCatFilter:"all", sellEditId:null, sellStockFor:null, sellStockPieces:null, buyKind:"dev", sellQty:1, sellFmt:"sheet", sellNewMode:"auto",
+  sellCats:[], sellProducts:[], sellCatFilter:"all", sellEditId:null, sellStockFor:null, sellStockPieces:null, stockSheetOpen:false, stockSheetFor:null, stockSheetRows:null, buyKind:"dev", sellQty:1, sellFmt:"sheet", sellNewMode:"auto",
   me:null, page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
 var DEFAULT_SETTINGS = { appName:"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞", logo:"", title:"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে",
   notice:"", noticeOn:true, noticeCover:"", covers:[], logoRef:"", coverRefs:[], depositVideoUrl:"", depositVideoFile:"", depositVideoFileName:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
@@ -2862,6 +2882,126 @@ function easyStockAdjustHtml(p){
   return h+'</div>';
 }
 
+
+/* ---------- অ্যাডমিন স্টক শিট (গুগল শিটের মতো A/B/C টেবিল) ----------
+   ছোট কার্ডে ট্যাপ করলে খোলে। উপরে পেস্ট/লেখার খালি সারি, নিচে বাকি
+   থাকা আসল স্টক সিরিয়ালে। বিক্রি হলে পিস স্টক থেকে মুছে যায়, তাই
+   সারিটা এখান থেকে নিজে নিজে সরে যায়। ক্রেতার শিট-ফাইল ডেলিভারি
+   আগের মতোই আলাদা — এটা শুধু অ্যাডমিনের হিসাব/যোগ করার জায়গা। */
+function stockSoldCount(pid){
+  return (S.orders||[]).filter(function(o){
+    return o.kind==="sell"&&o.productId===pid&&(o.status==="delivered"||o.status==="done");
+  }).reduce(function(a,o){ return a+Math.max(0,parseInt(o.qty,10)||0); },0);
+}
+function stockSheetDraft(pid){
+  if(S.stockSheetFor!==pid||!Array.isArray(S.stockSheetRows)){
+    S.stockSheetFor=pid; S.stockSheetRows=[];
+    for(var i=0;i<12;i++) S.stockSheetRows.push(["","",""]);
+  }
+  return S.stockSheetRows;
+}
+function stockColName(i){ var s=""; i++; while(i>0){ var m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; }
+function stockSheetDraftPieces(){
+  return (S.stockSheetRows||[]).map(function(r){
+    var cells=(r||[]).map(function(x){return String(x==null?"":x).trim();});
+    while(cells.length&&!cells[cells.length-1]) cells.pop();
+    return cells.join("\t");
+  }).filter(function(t){ return t.split("\t")[0].trim(); });
+}
+function stockSheetSyncDom(){
+  Array.prototype.forEach.call(document.querySelectorAll(".stockgrid input[data-r]"),function(inp){
+    var r=parseInt(inp.getAttribute("data-r"),10), c=parseInt(inp.getAttribute("data-c"),10);
+    if(S.stockSheetRows&&S.stockSheetRows[r]) S.stockSheetRows[r][c]=inp.value;
+  });
+}
+function stockSheetCell(inp){
+  var r=parseInt(inp.getAttribute("data-r"),10), c=parseInt(inp.getAttribute("data-c"),10);
+  if(S.stockSheetRows&&S.stockSheetRows[r]) S.stockSheetRows[r][c]=inp.value;
+  var el=document.getElementById("stock-sheet-draft-count");
+  if(el) el.textContent=stockSheetDraftPieces().length;
+}
+function stockSheetPaste(ev,inp){
+  var txt="";
+  try{ txt=(ev.clipboardData||window.clipboardData).getData("text"); }catch(e){}
+  if(!txt||(!/\t/.test(txt)&&!/\n/.test(txt))) return true;
+  ev.preventDefault();
+  var rows=parseStockText(txt,false);
+  if(!rows.length){ toast("পেস্টে কোনো পিস পাওয়া যায়নি ভাই"); return false; }
+  var r0=parseInt(inp.getAttribute("data-r"),10)||0, c0=parseInt(inp.getAttribute("data-c"),10)||0;
+  var draft=stockSheetDraft(S.sellStockFor);
+  rows.forEach(function(line,i){
+    var cells=line.split("\t");
+    while(draft.length<=r0+i) draft.push(["","",""]);
+    cells.forEach(function(val,j){
+      while(draft[r0+i].length<=c0+j) draft[r0+i].push("");
+      draft[r0+i][c0+j]=val;
+    });
+  });
+  render();
+  setTimeout(function(){ var g=document.getElementById("stock-sheet-grid");
+    if(g) g.scrollIntoView({behavior:"smooth",block:"start"}); },60);
+  toast("📋 "+rows.length+" সারি পেস্ট হয়েছে — নিচে 💾 সেভ বাটনে টিপ দিন");
+  return false;
+}
+function stockSheetHtml(p){
+  var remaining=(S.sellStockPieces?S.sellStockPieces.length:sellSheetStock(p));
+  var sold=stockSoldCount(p.id);
+  var card='<button class="stocksheetcard" data-act="stocksheetopen" data-v="'+p.id+'"><span class="ic">📊</span>'+
+    '<span><span class="tt">স্টক শিট খুলুন</span><span class="ss" style="display:block">অ্যাকাউন্ট/প্রোডাক্ট দেখুন • পেস্ট করে স্টক যোগ করুন<br>বাকি <b>'+remaining+' পিস</b> • বিক্রি হয়ে গেছে <b>'+sold+' পিস</b></span></span>'+
+    '<span class="go">'+(S.stockSheetOpen?"▾":"›")+'</span></button>';
+  if(!S.stockSheetOpen) return card;
+  var draft=stockSheetDraft(p.id);
+  var width=3;
+  draft.forEach(function(r){ width=Math.max(width,(r||[]).length); });
+  (S.sellStockPieces||[]).forEach(function(pc){ width=Math.max(width,String(pc.text||"").split("\t").length); });
+  width=Math.min(width,8);
+  function head(extra){
+    var h='<tr><th class="rownum"></th>';
+    for(var c=0;c<width;c++) h+='<th>'+stockColName(c)+'</th>';
+    return h+(extra||"")+'</tr>';
+  }
+  var h=card+'<div class="panel" id="stock-sheet-grid" style="border:2px solid rgba(52,211,153,.65)">'+
+    '<div style="font-weight:900;font-size:17px">📊 স্টক শিট — '+esc(sellTitle(p))+'</div>'+
+    '<div class="stockcounts">'+
+    '<div class="stockcount"><div class="v">'+remaining+'</div><div class="l">✅ বাকি আছে (পিস)</div></div>'+
+    '<div class="stockcount"><div class="v">'+sold+'</div><div class="l">🛒 বিক্রি হয়ে গেছে (পিস)</div></div>'+
+    '<div class="stockcount"><div class="v">'+(remaining+sold)+'</div><div class="l">🧮 বাকি + বিক্রি</div></div></div>'+
+    '<div class="small">গুগল শিট থেকে সারি কপি করে নিচের <b>A ঘরে পেস্ট</b> করুন — A, B, C ঘর সিরিয়াল অনুযায়ী বসে যাবে। এক সারি = এক পিস। হাতে লিখলেও হবে। তারপর সেভ চাপলেই এনক্রিপ্ট হয়ে স্টকে যোগ হবে।</div>'+
+    '<div style="font-weight:800;margin-top:10px">➕ নতুন স্টক পেস্ট/লিখুন <span class="small">(এখন <b id="stock-sheet-draft-count">'+stockSheetDraftPieces().length+'</b> সারি)</span></div>'+
+    '<div class="stockgridwrap"><table class="stockgrid">'+head("")+
+    draft.map(function(r,i){
+      var row='<tr><td class="rownum">'+(i+1)+'</td>';
+      for(var c=0;c<width;c++)
+        row+='<td><input data-r="'+i+'" data-c="'+c+'" value="'+esc((r||[])[c]||"")+'" oninput="stockSheetCell(this)" onpaste="return stockSheetPaste(event,this)" autocomplete="off" autocapitalize="off" spellcheck="false"></td>';
+      return row+'</tr>';
+    }).join("")+'</table></div>'+
+    '<div class="rowbtns"><button class="copybtn" data-act="stocksheetaddrows">➕ আরো সারি</button>'+
+    '<button class="copybtn" data-act="stocksheetclear">🧹 খালি করুন</button></div>'+
+    '<button class="btn btn-green" data-act="stocksheetsave" data-v="'+p.id+'">💾 শিটের স্টক সেভ করুন</button>'+
+    '<div class="small" id="stock-sheet-msg"></div>'+
+    '<div style="font-weight:800;margin-top:14px">📦 বাকি থাকা স্টক — সিরিয়াল অনুযায়ী</div>'+
+    '<div class="small">বিক্রি হয়ে গেলে ওই সারি এখান থেকে নিজে নিজে সরে যাবে। উপর থেকে সিরিয়ালে বিক্রি হয়।</div>';
+  if(S.sellStockPieces&&S.sellStockPieces.length)
+    h+='<input id="stock-search" type="search" placeholder="🔎 আইডি/পিস খুঁজুন..." oninput="filterStockPieces(this.value)" style="margin:6px 0">'+
+       '<div class="small" id="stock-search-count">মোট '+S.sellStockPieces.length+' পিস</div>';
+  if(S.sellStockPieces===null) h+='<div class="empty">লোড হচ্ছে...</div>';
+  else if(!S.sellStockPieces.length) h+='<div class="empty">শিট স্টক খালি — উপরে পেস্ট করে সেভ করুন ভাই।</div>';
+  else{
+    h+='<div class="stockgridwrap"><table class="stockgrid">'+head('<th>টিক / মুছুন</th>')+
+      S.sellStockPieces.slice(0,300).map(function(pc,i){
+        var cells=String(pc.text||"").split("\t");
+        var row='<tr class="stockpiece" data-search="'+esc(String(pc.text||"").toLowerCase())+'"><td class="rownum">'+(i+1)+'</td>';
+        for(var c=0;c<width;c++) row+='<td class="cell">'+esc(cells[c]||"")+'</td>';
+        row+='<td class="actcell"><input type="checkbox" class="stockpick" value="'+i+'" style="width:20px;height:20px;min-width:20px;vertical-align:middle"> '+
+          '<button class="copybtn" style="background:#ef4444;color:#fff;padding:5px 7px" data-act="delstockpiece" data-v="'+pc.chunkId+":"+pc.index+'">মুছুন</button></td></tr>';
+        return row;
+      }).join("")+'</table></div>';
+    if(S.sellStockPieces.length>300) h+='<div class="small">প্রথম ৩০০ সারি দেখানো হচ্ছে, মোট বাকি '+S.sellStockPieces.length+' পিস।</div>';
+    h+='<button class="btn btn-red" data-act="clearstock" data-v="'+p.id+'">🗑 সব শিট স্টক আউট করে ফাইল ডাউনলোড করুন ('+S.sellStockPieces.length+' পিস)</button>';
+  }
+  return h+'</div>';
+}
+
 function adminSellStock(){
   var p=S.sellProducts.filter(function(x){return x.id===S.sellStockFor;})[0];
   if(!p) return '<div class="empty">প্রোডাক্ট পাওয়া যায়নি।</div>';
@@ -2870,6 +3010,7 @@ function adminSellStock(){
      '<div class="stat"><div class="v">'+sellSheetStock(p)+' পিস</div><div class="l">📊 শিট স্টক (অটো ডেলিভারি)</div></div>'+
      '<div class="stat"><div class="v">'+sellManualStock(p)+' পিস</div><div class="l">🤝 ম্যানুয়াল স্টক সংখ্যা</div></div>'+
      '<div class="stat"><div class="v">'+taka(sellRate(p))+'</div><div class="l">💰 রেট /পিস</div></div></div>';
+  h+=stockSheetHtml(p);
   h+=easyStockAdjustHtml(p);
   h+='<div class="panel"><div style="font-weight:700">🟢📥 গুগল শিট ফাইল দিয়ে স্টক যোগ করুন</div>'+
      '<div class="small" style="margin:5px 0">সেল বটের মতোই: শিটে যাই থাকুক, হিসাব <b>A ঘরের লাইন</b> ধরে — A ঘরে যত লাইন, তত পিস। পুরো লাইনটাই (A, B, C ঘর) ক্রেতা পাবে। .xlsx / .csv / .tsv / .txt চলবে। '+
@@ -2909,20 +3050,7 @@ h+='<div class="panel" style="border:1px solid rgba(239,68,68,.55)"><div style="
      (S.lastRemovedStock&&S.lastRemovedStock.texts&&S.lastRemovedStock.texts.length
        ?'<button class="btn btn-blue" data-act="redownloadremoved">📥 শেষ আউট করা '+S.lastRemovedStock.texts.length+' পিস আবার ডাউনলোড করুন</button>':"")+
      '</div>';
-  h+='<h2 class="sec">📦 শিট স্টকের পিসগুলো (সিরিয়াল অনুযায়ী — বিক্রি হলে উপর থেকে কমে)</h2>';
-  if(S.sellStockPieces&&S.sellStockPieces.length)
-    h+='<input id="stock-search" type="search" placeholder="🔎 আইডি/পিস খুঁজুন..." oninput="filterStockPieces(this.value)" style="margin:6px 0">'
-      +'<div class="small" id="stock-search-count">মোট '+S.sellStockPieces.length+' পিস</div>';
-  if(S.sellStockPieces===null) h+='<div class="empty">লোড হচ্ছে...</div>';
-  else if(!S.sellStockPieces.length) h+='<div class="empty">শিট স্টক খালি। উপরে ফাইল দিয়ে বা হাতে লিখে স্টক যোগ করুন।</div>';
-  else{
-    h+='<button class="btn btn-red" data-act="clearstock" data-v="'+p.id+'">🗑 সব শিট স্টক আউট করে ফাইল ডাউনলোড করুন ('+S.sellStockPieces.length+' পিস)</button>';
-    h+=S.sellStockPieces.slice(0,300).map(function(pc,i){
-      return '<div class="listrow stockpiece" data-search="'+esc(String(pc.text).toLowerCase())+'"><input type="checkbox" class="stockpick" value="'+i+'" style="width:22px;height:22px;flex:none"><div class="grow"><div class="ss" style="word-break:break-all">'+(i+1)+". "+esc(pc.text)+'</div></div>'+
-        '<button class="copybtn" style="background:#ef4444;color:#fff" data-act="delstockpiece" data-v="'+pc.chunkId+":"+pc.index+'">মুছুন</button></div>';
-    }).join("");
-    if(S.sellStockPieces.length>300) h+='<div class="small">প্রথম ৩০০ পিস দেখানো হচ্ছে, মোট '+S.sellStockPieces.length+' পিস।</div>';
-  }
+  /* বাকি পিসের তালিকা এখন উপরের স্টক শিট টেবিলেই দেখা যায় */
   return h;
 }
 function filterStockPieces(q){
@@ -2942,7 +3070,7 @@ function loadSellStockPieces(){
     chunks.forEach(function(ch){ (ch.pieces||[]).forEach(function(t,i){ out.push({chunkId:ch.id,index:i,text:t,enc:t}); }); });
     var step=Promise.resolve();
     out.forEach(function(pc){ step=step.then(function(){
-      return decryptPiece(pc.text).then(function(t){ pc.text=String(t).split("\t").join(" | "); }); }); });
+      return decryptPiece(pc.text).then(function(t){ pc.text=String(t); }); }); });
     return step.then(function(){ if(S.sellStockFor===pid){ S.sellStockPieces=out; render(); } });
   }).catch(function(e){ toast("স্টক লোড হয়নি: "+e.message); });
 }
@@ -4012,7 +4140,41 @@ document.addEventListener("click",function(ev){
         .then(function(){ S.adminPage="products"; reloadAll("🗑 মুছে ফেলা হয়েছে"); })
         .catch(function(e){ toast("মোছা যায়নি: "+e.message); });
   }
-  else if(act==="sellstock"){ S.sellStockFor=v; S.sellStockPieces=null; S.adminPage="sell-stock"; render(); window.scrollTo(0,0); loadSellStockPieces(); }
+  else if(act==="sellstock"){ S.sellStockFor=v; S.sellStockPieces=null; S.stockSheetOpen=false; S.stockSheetRows=null; S.adminPage="sell-stock"; render(); window.scrollTo(0,0); loadSellStockPieces(); }
+  else if(act==="stocksheetopen"){
+    S.stockSheetOpen=!S.stockSheetOpen;
+    if(S.stockSheetOpen&&!S.sellStockPieces) loadSellStockPieces();
+    render();
+    if(S.stockSheetOpen) setTimeout(function(){ var g=document.getElementById("stock-sheet-grid");
+      if(g) g.scrollIntoView({behavior:"smooth",block:"start"}); },60);
+  }
+  else if(act==="stocksheetaddrows"){
+    stockSheetSyncDom();
+    var _d=stockSheetDraft(S.sellStockFor), _w=3;
+    _d.forEach(function(r){ _w=Math.max(_w,(r||[]).length); });
+    for(var _i=0;_i<10;_i++){ var _r=[]; for(var _c=0;_c<_w;_c++) _r.push(""); _d.push(_r); }
+    render();
+  }
+  else if(act==="stocksheetclear"){
+    if(!confirm("পেস্ট/লেখা সারিগুলো খালি করবেন? সেভ করা স্টক মুছবে না।")) return;
+    S.stockSheetRows=null; stockSheetDraft(S.sellStockFor); render();
+  }
+  else if(act==="stocksheetsave"){
+    stockSheetSyncDom();
+    var _pieces=stockSheetDraftPieces();
+    if(!_pieces.length){ toast("আগে শিটে পেস্ট/লিখুন ভাই — A ঘরে প্রতি সারিতে এক পিস"); return; }
+    var _seen={}, _uniq=[], _dup=0;
+    (S.sellStockPieces||[]).forEach(function(pc){ _seen[String(pc.text||"")]=1; });
+    _pieces.forEach(function(t){ if(_seen[t]){ _dup++; } else { _seen[t]=1; _uniq.push(t); } });
+    if(!_uniq.length){ toast("⚠️ এই পিসগুলো আগেই স্টকে আছে ভাই — ডাবল যোগ করা হয়নি"); return; }
+    if(!confirm(_uniq.length+" পিস স্টকে সেভ করবেন?"+(_dup?"\n("+_dup+" পিস আগেই স্টকে ছিল, বাদ যাবে)":""))) return;
+    toast("⏳ স্টক সেভ হচ্ছে...");
+    encryptPieces(_uniq).then(function(enc){ return addSellStock(v,enc); }).then(function(n){
+      S.stockSheetRows=null; stockSheetDraft(v); S.sellStockPieces=null; S.stockSheetOpen=true;
+      reloadAll("✅ "+_uniq.length+" পিস স্টক শিটে সেভ হয়েছে, বাকি এখন "+n+" পিস"+(_dup?" • ডাবল "+_dup+" পিস বাদ":""));
+      setTimeout(loadSellStockPieces,600);
+    }).catch(function(e){ toast("স্টক সেভ হয়নি: "+e.message); });
+  }
   else if(act==="addstocklink"){
     var linkEl=document.getElementById("stock-sheet-link"), lmsg=document.getElementById("stock-link-msg");
     var csvUrl=googleSheetCsvUrl(linkEl?linkEl.value:"");
