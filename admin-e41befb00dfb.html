@@ -4219,11 +4219,14 @@ function licCard(l){
     (l.createdAt?' • আবেদন: '+fmtDate(new Date(l.createdAt).toISOString()):'')+
     (l.expiresAt?' • মেয়াদ শেষ: '+fmtDate(new Date(l.expiresAt).toISOString()):'')+'</div>'+
     licIdentityHtml(l)+
-    '<div class="rowbtns"><button class="btn btn-green" data-act="licapprove" data-v="'+esc(l.id)+'">✅ অ্যাপ্রুভ (দিন অনুযায়ী)</button>'+
+    '<label class="fl">📅 দিন বসান (০ = এখনই মেয়াদ শেষ/লক)</label>'+
+    '<input id="lic-days-'+esc(l.id)+'" type="number" inputmode="numeric" value="30" min="0" step="1">'+
+    '<div class="rowbtns"><button class="btn btn-green" data-act="licapprove" data-v="'+esc(l.id)+'">✅ অ্যাপ্রুভ / আজ থেকে এই দিন সেট</button>'+
     '<button class="btn btn-main" data-act="licunlimited" data-v="'+esc(l.id)+'">♾️ আনলিমিটেড</button></div>'+
     '<div class="rowbtns"><button class="btn btn-ghost" data-act="licextend" data-v="'+esc(l.id)+'">➕ মেয়াদ বাড়ান</button>'+
     '<button class="btn btn-ghost" data-act="licreduce" data-v="'+esc(l.id)+'">➖ মেয়াদ কমান</button></div>'+
-    '<div class="rowbtns"><button class="btn btn-main" data-act="licreset" data-v="'+esc(l.id)+'">🔄 রিসেট (আজ থেকে নতুন মেয়াদ)</button></div>'+
+    '<div class="rowbtns"><button class="btn btn-main" data-act="licreset" data-v="'+esc(l.id)+'">🔄 রিসেট (আজ থেকে নতুন মেয়াদ)</button>'+
+    '<button class="btn btn-red" data-act="liczero" data-v="'+esc(l.id)+'">⛔ ০ দিন — এখনই শেষ/লক</button></div>'+
     (l.changeRequest?'<div class="rowbtns"><button class="btn btn-green" data-act="licapprovechange" data-v="'+esc(l.id)+'">✅ নতুন অ্যাপ/বটের তথ্য ঠিক আছে</button>'+
     '<button class="btn btn-ghost" data-act="licrejectchange" data-v="'+esc(l.id)+'">❌ বদল বাতিল</button></div>':'')+
     '<div class="rowbtns"><button class="btn btn-red" data-act="licreject" data-v="'+esc(l.id)+'">❌ রিজেক্ট</button>'+
@@ -4261,8 +4264,8 @@ function adminLicenses(){
    '<div class="notice">ক্রেতা অ্যাপ থেকে তার মিনি অ্যাপ/বটের তথ্য দিয়ে পারমিশনের আবেদন করবে আর লাইসেন্স কিটা সাপোর্টে পাঠাবে। কার্ডে কোন অ্যাপ/বটের জন্য আবেদন তা দেখে লাইসেন্স অ্যাপ্রুভ করুন — লাইসেন্স অনুমোদন পেলেই অ্যাপ + ডকুমেন্ট + API অটোমেটিক আনলক হবে, আলাদা API অনুমোদন লাগবে না। ক্রেতা লাইসেন্স কি + ডকুমেন্ট ডেভেলপারকে দেবে, ডেভেলপার লাইসেন্স কি অ্যাড/কানেক্ট করে যেকোনো অ্যাপ/বট/ওয়েবসাইট/মিনি অ্যাপে চালু করবে, তারপর SMS অ্যাপে বট টোকেন + গ্রুপ/চ্যানেল আইডি বসাবে। মেয়াদ শেষ/বন্ধ করলে অ্যাপ আবার লক হয়ে যাবে।</div>'+
    '<label class="fl">🪪 লাইসেন্স কি (ক্রেতার পাঠানো)</label>'+
    '<input id="lic-key-input" type="text" placeholder="MN-XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase">'+
-   '<label class="fl">📅 কত দিনের পারমিশন?</label>'+
-   '<input id="lic-days-input" type="number" inputmode="numeric" value="30" min="1">'+
+   '<label class="fl">📅 কত দিনের পারমিশন? (০ দিলে এখনই মেয়াদ শেষ — অ্যাপ লক, সেটআপ থাকবে; আবার দিন দিয়ে অ্যাপ্রুভ করলেই খুলবে)</label>'+
+   '<input id="lic-days-input" type="number" inputmode="numeric" value="30" min="0" step="1">'+
    '<div class="rowbtns"><button class="btn btn-green" data-act="licapproveinput">✅ এই কিতে অ্যাপ্রুভ</button>'+
    '<button class="btn btn-main" data-act="licunlimitedinput">♾️ আনলিমিটেড দিন</button></div>'+
    '<div class="stats"><div class="stat"><div class="v">'+pend.length+'</div><div class="l">⏳ পেন্ডিং</div></div>'+
@@ -4310,16 +4313,19 @@ function licSet(key,mode){
   key=String(key||"").trim().toUpperCase();
   if(!/^MN-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(key)){
     toast("লাইসেন্স কিটা ঠিকমতো বসান ভাই (MN-XXXX-XXXX-XXXX-XXXX)"); return; }
-  var daysEl=document.getElementById("lic-days-input");
-  var days=Math.max(1,parseInt(daysEl&&daysEl.value,10)||30);
+  var daysEl=document.getElementById("lic-days-"+key)||document.getElementById("lic-days-input");
+  var daysRaw=daysEl?String(daysEl.value).trim():"";
+  var days=parseInt(daysRaw,10);
+  if(mode==="zero") days=0;
+  if(mode!=="zero"&&(daysRaw===""||isNaN(days)||days<0)){ toast("দিনের ঘরে ০ বা তার বেশি সংখ্যা বসান ভাই (০ = এখনই মেয়াদ শেষ)"); return; }
   var cur=(S.licenses||[]).filter(function(l){return l.id===key;})[0]||{};
   var now=Date.now(), exp=0, status="approved";
-  if(mode==="approve"||mode==="reset") exp=now+days*86400000;
+  if(mode==="approve"||mode==="reset"||mode==="zero") exp=now+days*86400000;
   else if(mode==="unlimited") exp=0;
-  else if(mode==="extend"){ if(!cur.expiresAt){ toast("এটা আনলিমিটেড ভাই, বাড়ানোর দরকার নেই"); return; }
-    exp=Math.max(now,cur.expiresAt)+days*86400000; }
-  else if(mode==="reduce"){ if(!cur.expiresAt){ exp=now+days*86400000; }
-    else exp=Math.max(now,cur.expiresAt-days*86400000); }
+  else if(mode==="extend"){ if(cur.status==="approved"&&!cur.expiresAt){ toast("এটা আনলিমিটেড ভাই, বাড়ানোর দরকার নেই — সীমিত করতে দিন বসিয়ে অ্যাপ্রুভ/রিসেট চাপুন"); return; }
+    exp=Math.max(now,cur.expiresAt||now)+days*86400000; }
+  else if(mode==="reduce"){ if(cur.status==="approved"&&!cur.expiresAt){ exp=now+days*86400000; }
+    else exp=Math.max(now,(cur.expiresAt||now)-days*86400000); }
   else if(mode==="reject") status="rejected";
   else if(mode==="revoke") status="revoked";
   if(mode==="approvechange"||mode==="rejectchange"){
@@ -4342,11 +4348,12 @@ function licSet(key,mode){
       .catch(function(e){ toast("হয়নি: "+e.message); });
     return;
   }
-  var conf={approve:key+" — "+days+" দিনের জন্য অ্যাপ্রুভ করবেন?",
+  var conf={approve:days===0?key+" — ০ দিন: এখনই মেয়াদ শেষ হয়ে অ্যাপ লক হয়ে যাবে (সেটআপ থাকবে, আবার অ্যাপ্রুভ করলেই খুলবে). করবেন?":key+" — আজ থেকে "+days+" দিনের জন্য অ্যাপ্রুভ/সেট করবেন? (আনলিমিটেড থাকলে সীমিত হয়ে যাবে)",
+    zero:key+" — ০ দিন করে এখনই মেয়াদ শেষ/অ্যাপ লক করবেন? সেটআপ মুছবে না, আবার দিন দিয়ে অ্যাপ্রুভ করলেই খুলবে।",
     unlimited:key+" — আনলিমিটেড পারমিশন দেবেন?",
-    reset:key+" — রিসেট করে আজ থেকে নতুন "+days+" দিনের মেয়াদ দেবেন? পুরনো মেয়াদ বাদ যাবে।",
+    reset:days===0?key+" — রিসেট করে ০ দিন: এখনই মেয়াদ শেষ/অ্যাপ লক হবে (সেটআপ থাকবে). করবেন?":key+" — রিসেট করে আজ থেকে নতুন "+days+" দিনের মেয়াদ দেবেন? পুরনো মেয়াদ/আনলিমিটেড বাদ যাবে।",
     extend:key+" — মেয়াদ আরো "+days+" দিন বাড়াবেন?",
-    reduce:key+" — মেয়াদ "+days+" দিন কমাবেন?",
+    reduce:(cur.status==="approved"&&!cur.expiresAt)?key+" — আনলিমিটেড শেষ করে আজ থেকে মাত্র "+days+" দিন বাকি রাখবেন?"+(days===0?" অ্যাপ এখনই লক হবে (সেটআপ থাকবে).":""):key+" — মেয়াদ "+days+" দিন কমাবেন? বাকি ০ হলে অ্যাপ এখনই লক হবে (সেটআপ থাকবে).",
     reject:key+" — রিজেক্ট করবেন? অ্যাপ লক থাকবে।",
     revoke:key+" — লাইসেন্স বন্ধ করবেন? অ্যাপ আবার লক হয়ে যাবে।"}[mode];
   if(!confirm(conf)) return;
@@ -4356,7 +4363,7 @@ function licSet(key,mode){
     miniAppLink:cur.miniAppLink||"",payNumber:cur.payNumber||"",buyerTg:cur.buyerTg||""};
   if(!cur.createdAt) fields.createdAt=now;
   var done=function(){ S.licTab=status==="approved"?"approved":"other";
-    reloadAll(status==="approved"?"✅ লাইসেন্স চালু হয়েছে ভাই — ক্রেতার অ্যাপ নিজে খুলবে":"✅ হয়ে গেছে ভাই"); };
+    reloadAll(status==="approved"?(exp<=now?"⛔ মেয়াদ ০ দিন — অ্যাপ লক হয়ে যাবে ভাই, সেটআপ থাকবে":"✅ লাইসেন্স চালু হয়েছে ভাই — ক্রেতার অ্যাপ নিজে খুলবে"):"✅ হয়ে গেছে ভাই"); };
   if(status==="approved") licSignAndSave(key,fields).then(done)
     .catch(function(e){ toast("হয়নি: "+e.message); });
   else { fields.sig=""; fsPut(C.licenses,key,fields,Object.keys(fields)).then(done)
@@ -4514,6 +4521,7 @@ document.addEventListener("click",function(ev){
   else if(act==="licextend"){ licSet(v,"extend"); }
   else if(act==="licreset"){ licSet(v,"reset"); }
   else if(act==="licreduce"){ licSet(v,"reduce"); }
+  else if(act==="liczero"){ licSet(v,"zero"); }
   else if(act==="licreject"){ licSet(v,"reject"); }
   else if(act==="licapprovechange"){ licSet(v,"approvechange"); }
   else if(act==="licrejectchange"){ licSet(v,"rejectchange"); }
