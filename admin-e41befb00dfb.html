@@ -258,8 +258,8 @@ textarea{min-height:74px;resize:vertical}
 @keyframes namebounce{0%,100%{transform:translateY(0) rotate(-8deg) scale(1)}50%{transform:translateY(-6px) rotate(10deg) scale(1.18)}}
 .noticebar.cover{padding:0;overflow:hidden;position:relative;min-height:124px;background:none;text-shadow:none;display:block}
 .coverwrap{position:relative;width:100%;height:150px;max-height:190px;overflow:hidden;border-radius:15px;background:#14102e}
-.coverimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:none!important;image-rendering:auto;opacity:0;transform:scale(1.08) translateX(20px);transition:opacity 1.1s ease,transform 1.5s ease}
-.coverimg.on{opacity:1;transform:scale(1) translateX(0)}
+.coverimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;filter:none!important;image-rendering:auto;opacity:0;transform:scale(1.1) translateX(26px) rotateY(38deg) rotate(-2deg);transition:opacity 1.1s ease,transform 1.5s cubic-bezier(.2,.9,.3,1.25)}
+.coverimg.on{opacity:1;transform:scale(1) translateX(0) rotateY(0) rotate(0)}
 .covertext{position:absolute;left:0;right:0;bottom:0;padding:20px 13px 10px;background:linear-gradient(transparent,rgba(5,3,20,.72));color:#fff;font-size:14.5px;font-weight:700;line-height:1.45;text-shadow:0 1px 4px rgba(0,0,0,.9);white-space:pre-wrap;word-break:break-word}
 .coverdots{position:absolute;top:8px;right:10px;display:flex;gap:5px;z-index:2}
 .coverdots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45);box-shadow:0 1px 3px rgba(0,0,0,.7)}
@@ -282,6 +282,23 @@ textarea{min-height:74px;resize:vertical}
 .depvideo-ss{font-size:12.5px;color:#ffe9a8;line-height:1.45;margin-top:2px}
 .depvideo-box{margin:0 0 12px}
 .depvideo-box video,.depvideo-box iframe{width:100%;aspect-ratio:16/9;border:1.5px solid rgba(255,215,106,.65);border-radius:15px;background:#000;display:block}
+.coveremoji{position:absolute;z-index:3;font-size:21px;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 5px rgba(0,0,0,.75))}
+.coveremoji.ce1{top:6px;left:8px;animation:cebounce 1.15s ease-in-out infinite}
+.coveremoji.ce2{top:6px;right:34px;animation:ceflip 2.2s ease-in-out infinite}
+.coveremoji.ce3{bottom:8px;left:8px;animation:ceflip 2.6s ease-in-out infinite .3s}
+.coveremoji.ce4{bottom:8px;right:8px;animation:cebounce 1.3s ease-in-out infinite .2s}
+.coveremoji.ce5{top:44%;left:5px;font-size:17px;animation:cebounce 1.5s ease-in-out infinite .5s}
+.coveremoji.ce6{top:44%;right:5px;font-size:17px;animation:ceflip 2.9s ease-in-out infinite .6s}
+@keyframes cebounce{0%,100%{transform:translateY(0) rotate(-10deg) scale(1)}50%{transform:translateY(-9px) rotate(12deg) scale(1.25)}}
+@keyframes ceflip{0%,100%{transform:rotateY(0) translateY(0) scale(1)}50%{transform:rotateY(180deg) translateY(-7px) scale(1.22)}}
+.depvideo-stage{position:relative}
+.depvideo-ph{width:100%;aspect-ratio:16/9;border:1.5px solid rgba(255,215,106,.65);border-radius:15px;background:#000;display:flex;align-items:center;justify-content:center;color:#ffe9a8;font-weight:700;font-size:14px}
+.depvideo-ph img{width:100%;height:100%;object-fit:cover;border-radius:15px;display:block}
+.depvideo-playbig{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:68px;height:68px;border:none;border-radius:50%;background:linear-gradient(135deg,#ff2d2d,#dc2626);color:#fff;font-size:27px;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 0 rgba(255,45,45,.6),0 8px 24px rgba(0,0,0,.55);animation:idring 1.8s ease-in-out infinite;z-index:2;font-family:inherit;padding-left:5px}
+.depvideo-playbig:active{transform:translate(-50%,-50%) scale(.93)}
+.depvideo-playbig.hide{display:none}
+.depvideo-minibtns{display:flex;gap:8px;margin-top:7px}
+.depvideo-minibtns .btn{flex:1;padding:6px 4px;font-size:12.5px;border-radius:10px;margin:0}
 .coverthumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .coverthumb{width:86px;text-align:center}
 .coverthumb img{width:86px;height:56px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
@@ -911,6 +928,7 @@ function noticeHtml(){
   if(st.noticeOn===false&&!hasNewCovers) return "";
   var h='<div class="noticebar cover"><div class="coverwrap" id="coverwrap">'+
     covers.map(function(c,i){ return '<img class="coverimg'+(i===0?" on":"")+'" src="'+esc(c)+'" alt="">'; }).join("")+
+    '<span class="coveremoji ce1">✨</span><span class="coveremoji ce2">💎</span><span class="coveremoji ce3">🎁</span><span class="coveremoji ce4">⭐</span><span class="coveremoji ce5">🛍️</span><span class="coveremoji ce6">💰</span>'+
     (covers.length>1?'<div class="coverdots">'+covers.map(function(c,i){return '<i'+(i===0?' class="on"':"")+'></i>';}).join("")+"</div>":"")+
     (txt?'<div class="covertext">'+txt+"</div>":"")+"</div></div>";
   return h;
@@ -921,29 +939,69 @@ function depVideoYtId(url){
   return m?m[1]:"";
 }
 function depVideoIsDirect(url){ return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url||"")); }
+function loadDepVideoFile(autoplay){
+  var st=S.settings||{}, file=String(st.depositVideoFile||"").trim();
+  if(!file||file.indexOf("data:")===0||S.depVideoBlobUrl) return Promise.resolve(true);
+  if(S.depVideoLoading) return S.depVideoLoading;
+  S.depVideoLoadFail=false;
+  S.depVideoLoading=fsGet(C.files,file).then(function(f){
+    if(!f) throw new Error("nofile");
+    if(f.data) return f;
+    if(f.chunked&&f.chunks){
+      var reqs=[]; for(var i=0;i<f.chunks;i++) reqs.push(fsGet(C.files,file+"__c"+i));
+      return Promise.all(reqs).then(function(parts){
+        if(parts.some(function(x){return !x||!x.part;})) throw new Error("nofile");
+        f.data=parts.map(function(x){return x.part;}).join(""); return f;
+      });
+    }
+    throw new Error("nofile");
+  }).then(function(f){
+    var bin=atob(f.data),arr=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
+    S.depVideoBlobUrl=URL.createObjectURL(new Blob([arr],{type:f.mime||"video/mp4"}));
+    S.depVideoLoading=null;
+    if(S.page==="deposit"&&!S.depVideoClosed){ captureDepForm(); render();
+      if(autoplay){ var ve=document.getElementById("dep-video-el"); if(ve&&ve.play) ve.play().catch(function(){}); } }
+    return true;
+  }).catch(function(){ S.depVideoLoading=null; S.depVideoLoadFail=true;
+    if(S.page==="deposit"&&!S.depVideoClosed){ captureDepForm(); render(); } return false; });
+  return S.depVideoLoading;
+}
+function bindDepVideo(){
+  var ve=document.getElementById("dep-video-el"), pb=document.getElementById("dep-video-play");
+  if(!ve||ve.tagName!=="VIDEO") return;
+  var sync=function(){ if(pb) pb.classList.toggle("hide",!ve.paused&&!ve.ended); };
+  ve.addEventListener("play",sync); ve.addEventListener("pause",sync); ve.addEventListener("ended",sync); sync();
+}
 function depositVideoHtml(){
   var st=S.settings||{};
   var url=String(st.depositVideoUrl||"").trim(), file=String(st.depositVideoFile||"").trim();
   if(!url&&!file) return "";
-  if(S.depVideoOn){
-    var yt=depVideoYtId(url), inner="";
-    if(file||depVideoIsDirect(url)){
-      var src=file?(S.depVideoBlobUrl||(file.indexOf("data:")===0?file:"")):url;
-      inner=src?'<video id="dep-video-el" src="'+esc(src)+'" controls playsinline preload="metadata" autoplay></video>'
-               :'<div class="empty">⏳ ভিডিও লোড হচ্ছে...</div>';
-    }else if(yt){
-      inner='<iframe id="dep-video-el" src="https://www.youtube-nocookie.com/embed/'+yt+'?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen frameborder="0"></iframe>';
-    }else{
-      inner='<div class="empty">ভিডিওটা নতুন পেজে খুলবে ভাই।</div>';
-    }
-    return '<div class="depvideo-box"><div style="font-weight:800;font-size:16px;margin-bottom:7px">🎬 কিভাবে ডিপোজিট / পেমেন্ট করবেন — ভিডিওটা দেখে সেইভাবে করুন</div>'+inner+
-      '<div class="rowbtns"><button class="btn btn-blue" data-act="depvideofs">⛶ বড় স্ক্রিনে (ফুলস্ক্রিন) দেখুন</button>'+
-      '<button class="btn btn-ghost" data-act="depvideoclose">✕ ভিডিও বন্ধ করুন</button></div></div>';
+  if(S.depVideoClosed){
+    return '<div class="depvideo-card" data-act="depvideoreopen"><div class="depvideo-play">▶</div><div>'+
+      '<div class="depvideo-tt">🎬 কিভাবে ডিপোজিট / পেমেন্ট করবেন — ভিডিও দেখুন</div>'+
+      '<div class="depvideo-ss">ভিডিও বন্ধ আছে। ট্যাপ করলেই ভিডিও পর্দা আবার আসবে।</div></div></div>';
   }
-  return '<div class="depvideo-card" data-act="depvideo"><div class="depvideo-play">▶</div><div>'+
-    '<div class="depvideo-tt">🎬 কিভাবে ডিপোজিট / পেমেন্ট করবেন — ভিডিও দেখুন</div>'+
-    '<div class="depvideo-ss">ভিডিও এখন <b>বন্ধ</b> আছে। এই কার্ডে <b>ট্যাপ করলেই</b> ভিডিও চালু হবে, বড় স্ক্রিনেও দেখতে পারবেন। ভিডিও দেখে সেইভাবে ডিপোজিট করুন ভাই।</div>'+
-    "</div></div>";
+  var yt=depVideoYtId(url), inner="", overlay="";
+  if(file||depVideoIsDirect(url)){
+    var src=file?(S.depVideoBlobUrl||(file.indexOf("data:")===0?file:"")):url;
+    if(src){ inner='<video id="dep-video-el" src="'+esc(src)+'" controls playsinline preload="metadata"></video>'; }
+    else{ inner='<div class="depvideo-ph">'+(S.depVideoLoadFail?"ভিডিওটা লোড হয়নি — মাঝের প্লে বাটনে ট্যাপ করুন":"⏳ ভিডিও লোড হচ্ছে...")+'</div>';
+      if(!S.depVideoLoadFail) loadDepVideoFile(false); }
+    overlay='<button class="depvideo-playbig" id="dep-video-play" data-act="depvideo" title="ভিডিও চালু / বন্ধ">▶</button>';
+  }else if(yt){
+    if(S.depVideoOn){ inner='<iframe id="dep-video-el" src="https://www.youtube-nocookie.com/embed/'+yt+'?autoplay=1&rel=0" allow="autoplay; encrypted-media; fullscreen" allowfullscreen frameborder="0"></iframe>'; }
+    else{ inner='<div class="depvideo-ph"><img src="https://i.ytimg.com/vi/'+yt+'/hqdefault.jpg" alt=""></div>';
+      overlay='<button class="depvideo-playbig" id="dep-video-play" data-act="depvideo" title="ভিডিও চালু">▶</button>'; }
+  }else{
+    return '<div class="depvideo-card" data-act="depvideo"><div class="depvideo-play">▶</div><div>'+
+      '<div class="depvideo-tt">🎬 কিভাবে ডিপোজিট / পেমেন্ট করবেন — ভিডিও দেখুন</div>'+
+      '<div class="depvideo-ss">ট্যাপ করলে ভিডিও নতুন পেজে খুলবে।</div></div></div>';
+  }
+  return '<div class="depvideo-box"><div style="font-weight:800;font-size:16px;margin-bottom:7px">🎬 কিভাবে ডিপোজিট / পেমেন্ট করবেন — ভিডিওটা দেখে সেইভাবে করুন</div>'+
+    '<div class="depvideo-stage">'+inner+overlay+'</div>'+
+    '<div class="depvideo-minibtns"><button class="btn btn-blue" data-act="depvideofs">⛶ বড় স্ক্রিনে (ফুলস্ক্রিন) দেখুন</button>'+
+    '<button class="btn btn-ghost" data-act="depvideoclose">✕ ভিডিও বন্ধ করুন</button></div></div>';
 }
 function payState(m){ return m.payState||(m.enabled?"on":"hidden"); }
 function payClosedText(m){
@@ -2437,7 +2495,7 @@ function render(){
     captureDepForm();
     if(shot.files[0]) compressImage(shot.files[0],900,0.72).then(function(d){ captureDepForm(); S.depShot=d; render(); });
   });
-  syncVoicePlayer(); startCoverRotation();
+  syncVoicePlayer(); startCoverRotation(); bindDepVideo();
   var _da=document.getElementById("dep-amount"),_dt=document.getElementById("dep-txn");
   if(_da) _da.addEventListener("input",function(){ S.depAmount=_da.value; if(_da.value.trim()) hideRejectedCard(); });
   if(_dt) _dt.addEventListener("input",function(){ S.depTxn=_dt.value; if(_dt.value.trim()) hideRejectedCard(); });
@@ -3471,7 +3529,7 @@ document.addEventListener("click",function(ev){
      !(el&&(el.getAttribute("data-act")==="soundtoggle"||el.getAttribute("data-act")==="voiceplay"||el.getAttribute("data-act")==="nav"))) playVoice(_vKey,true);
   if(!el) return;
   var act=el.getAttribute("data-act"), v=el.getAttribute("data-v");
-  if(act==="nav"){ if(S.page==="deposit") captureDepForm(); S.depVideoOn=false; S.page=v; render(); window.scrollTo(0,0);
+  if(act==="nav"){ if(S.page==="deposit") captureDepForm(); S.depVideoOn=false; S.depVideoClosed=false; S.page=v; render(); window.scrollTo(0,0);
     playVoice(v,true);
     if(!IS_ADMIN&&(v==="history"||v==="profile"||v==="home")){
       refreshMe().then(function(){
@@ -3998,34 +4056,17 @@ else if(act==="adjchip"){
   else if(act==="depvideo"){
     var _st=S.settings||{}, _url=String(_st.depositVideoUrl||"").trim(), _file=String(_st.depositVideoFile||"").trim();
     captureDepForm();
-    if(_file&&_file.indexOf("data:")!==0&&!S.depVideoBlobUrl){
-      toast("⏳ ভিডিও লোড হচ্ছে...");
-      fsGet(C.files,_file).then(function(f){
-        if(!f) throw new Error("nofile");
-        if(f.data) return f;
-        if(f.chunked&&f.chunks){
-          var reqs=[]; for(var i=0;i<f.chunks;i++) reqs.push(fsGet(C.files,_file+"__c"+i));
-          return Promise.all(reqs).then(function(parts){
-            if(parts.some(function(x){return !x||!x.part;})) throw new Error("nofile");
-            f.data=parts.map(function(x){return x.part;}).join(""); return f;
-          });
-        }
-        throw new Error("nofile");
-      }).then(function(f){
-        var bin=atob(f.data),arr=new Uint8Array(bin.length);
-        for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
-        S.depVideoBlobUrl=URL.createObjectURL(new Blob([arr],{type:f.mime||"video/mp4"}));
-        S.depVideoOn=true; render();
-        var ve=document.getElementById("dep-video-el"); if(ve&&ve.play) ve.play().catch(function(){});
-      }).catch(function(){ toast("ভিডিওটা পাওয়া যায়নি ভাই, সাপোর্টে জানান"); });
-    }else if(_file||depVideoIsDirect(_url)||depVideoYtId(_url)){
-      S.depVideoOn=true; render();
-      var ve2=document.getElementById("dep-video-el"); if(ve2&&ve2.play) ve2.play().catch(function(){});
-    }else if(_url){
-      window.open(/^https?:\/\//i.test(_url)?_url:("https://"+_url),"_blank");
-    }
+    var _ve=document.getElementById("dep-video-el");
+    if(_ve&&_ve.tagName==="VIDEO"){ if(_ve.paused||_ve.ended) _ve.play().catch(function(){}); else _ve.pause(); }
+    else if(_file&&_file.indexOf("data:")!==0&&!S.depVideoBlobUrl){
+      toast("⏳ ভিডিও লোড হচ্ছে..."); S.depVideoLoadFail=false; loadDepVideoFile(true);
+    }else if(depVideoYtId(_url)){ S.depVideoOn=true; render(); }
+    else if(_url){ window.open(/^https?:\/\//i.test(_url)?_url:("https://"+_url),"_blank"); }
   }
-  else if(act==="depvideoclose"){ captureDepForm(); S.depVideoOn=false; render(); }
+  else if(act==="depvideoreopen"){ captureDepForm(); S.depVideoClosed=false; render(); }
+  else if(act==="depvideoclose"){ captureDepForm();
+    var _vc=document.getElementById("dep-video-el"); if(_vc&&_vc.pause) _vc.pause();
+    S.depVideoOn=false; S.depVideoClosed=true; render(); }
   else if(act==="depvideofs"){
     var ve3=document.getElementById("dep-video-el");
     if(ve3){
@@ -4033,7 +4074,7 @@ else if(act==="adjchip"){
       else if(ve3.webkitEnterFullscreen) ve3.webkitEnterFullscreen();
       else if(ve3.webkitRequestFullscreen) ve3.webkitRequestFullscreen();
       if(ve3.play) ve3.play().catch(function(){});
-    }
+    }else{ S.depVideoLoadFail=false; loadDepVideoFile(true); }
   }
   else if(act==="downloadremaining"){ downloadRemainingStock(v); }
   else if(act==="savesettings"){ saveSettings(); }
