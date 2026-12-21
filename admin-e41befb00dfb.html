@@ -365,10 +365,11 @@ var C = { settings:"devstore_settings", cats:"devstore_categories", products:"de
   files:"devstore_files", payments:"devstore_payments", users:"devstore_users",
   deposits:"devstore_deposits", orders:"devstore_orders", sms:"devstore_sms",
   messages:"devstore_messages", msgfiles:"devstore_msgfiles",
-  sellcats:"devstore_sellcats", sellproducts:"devstore_sellproducts", sellstock:"devstore_sellstock" };
+  sellcats:"devstore_sellcats", sellproducts:"devstore_sellproducts", sellstock:"devstore_sellstock",
+  apiapps:"devstore_apiapps", apirequests:"devstore_apirequests" };
 var S = { settings:{}, cats:[], products:[], payments:[], users:[], deposits:[], orders:[],
   sellCats:[], sellProducts:[], sellCatFilter:"all", sellEditId:null, sellStockFor:null, sellStockPieces:null, stockSheetOpen:false, stockSheetFor:null, stockSheetRows:null, buyKind:"dev", sellQty:1, sellFmt:"sheet", sellNewMode:"auto",
-  me:null, page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
+  me:null, apiApp:null, apiApps:[], page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
 var DEFAULT_SETTINGS = { appName:"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞", logo:"", title:"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে",
   notice:"", noticeOn:true, noticeCover:"", covers:[], logoRef:"", coverRefs:[], depositVideoUrl:"", depositVideoFile:"", depositVideoFileName:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
   supportText:"যেকোনো সমস্যা বা প্রশ্ন থাকলে সরাসরি আমাদের টেলিগ্রামে মেসেজ করুন। ডিপোজিট বা কেনাকাটা নিয়ে সমস্যা হলে TrxID / অর্ডারের তথ্য দিয়ে জানাবেন।",
@@ -903,7 +904,8 @@ function loadAllFull(){
     IS_ADMIN?fsList(C.messages):Promise.resolve([]),
     fsGet("devstore_voice","intro").catch(function(){return null;}),
     fsList(C.sellcats).catch(function(){return [];}),
-    fsList(C.sellproducts).catch(function(){return [];})
+    fsList(C.sellproducts).catch(function(){return [];}),
+    IS_ADMIN?fsList(C.apiapps).catch(function(){return [];}):Promise.resolve([])
   ]).then(function(r){
     _vIntro=r[8]||null;
     S.settings=Object.assign({},DEFAULT_SETTINGS,r[0]||{}); normSettingsLinks();
@@ -915,6 +917,7 @@ function loadAllFull(){
     S.broadcasts=(r[7]||[]).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
     S.sellCats=(r[9]||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
     S.sellProducts=(r[10]||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
+    S.apiApps=r[11]||[];
     document.title=S.settings.appName||"ডেভেলপার স্টোর";
     try{localStorage.removeItem("devstore_ads_cache");sessionStorage.removeItem("devstore_entry_ad_done");}catch(e){}
     try{localStorage.setItem("devstore_splash_name",S.settings.appName||"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞");localStorage.setItem("devstore_splash_title","ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে");
@@ -2273,9 +2276,11 @@ function loadMine(){
   var _gid=null;try{_gid=localStorage.getItem('devstore_gid');}catch(e){}
   var ids=[S.me.id]; if(_gid&&_gid!==S.me.id) ids.push(_gid);
   var jobs=[]; ids.forEach(function(id){ jobs.push(fsQuery(C.deposits,"uid",id)); jobs.push(fsQuery(C.orders,"uid",id)); });
+  jobs.push(fsGet(C.apiapps,S.me.id).catch(function(){return null;}));
   return Promise.all(jobs).then(function(r){
     var deps=[],ords=[];
-    r.forEach(function(rows,i){ (i%2?ords:deps).push.apply(i%2?ords:deps,rows); });
+    S.apiApp=r[r.length-1]||null;
+    r.slice(0,r.length-1).forEach(function(rows,i){ (i%2?ords:deps).push.apply(i%2?ords:deps,rows); });
     S.myDeposits=deps.sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
     S.myOrders=ords.sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
     saveCache();
@@ -2545,6 +2550,7 @@ function pageProfile(){
      '<div class="stat"><div class="v">'+taka(st.depApprovedTotal)+'</div><div class="l">💰 মোট ডিপোজিট • '+st.depApprovedCount+' বার অ্যাপ্রুভ</div></div>'+
      '<div class="stat"><div class="v">'+taka(st.orderTotal)+'</div><div class="l">🛒 মোট কেনাকাটা • '+st.orderCount+' বার</div></div></div>';
   h+='<div class="notice">🧾 ডিপোজিট, কেনাকাটা, পেন্ডিং আর পুরাতন হিস্ট্রি — সব এক জায়গায়, নিচের <b>হিস্ট্রি</b> বাটনে পাবেন। একই ব্যালেন্সে সব প্রোডাক্ট কেনা যাবে।</div>';
+  h+=apiSectionHtml();
   return h;
 }
 function render(){
@@ -2611,6 +2617,7 @@ function renderAdmin(){
       ["products","📦","সব প্রোডাক্ট ও ক্যাটাগরি",S.products.length+S.sellProducts.length],
       ["payments","💳","পেমেন্ট নম্বর",0],
       ["settings","⚙️","অ্যাপ সেটিংস",0],
+      ["apikeys","🔑","API Key — রিসেলার",(S.apiApps||[]).filter(function(a){return a.status==="pending";}).length],
       ["backup","🛡️","ব্যাকআপ ও নিরাপত্তা",0]];
     h+='<div class="adminmenu">'+items.map(function(it){
       return '<button data-act="adminpage" data-v="'+it[0]+'"><span class="ic">'+it[1]+"</span>"+it[2]+
@@ -2634,6 +2641,7 @@ function renderAdmin(){
   if(p==="broadcast") return back+adminBroadcast();
   if(p==="settings") return back+adminSettings();
   if(p==="backup") return back+adminBackup();
+  if(p==="apikeys") return back+adminApiKeys();
   if(p==="sell-edit") return '<button class="backbtn" data-act="adminpage" data-v="products">⬅️ সব প্রোডাক্ট ও ক্যাটাগরি</button>'+adminSellEdit();
   if(p==="sell-stock") return '<button class="backbtn" data-act="adminpage" data-v="products">⬅️ সব প্রোডাক্ট ও ক্যাটাগরি</button>'+adminSellStock();
   return back;
@@ -3708,6 +3716,227 @@ function adminSettings(){
   h+='<button class="btn btn-main" data-act="savesettings">💾 সেটিংস সেভ করুন</button></div>';
   return h;
 }
+/* ---------- API key / reseller system (2026-12-21) ----------
+   আবেদন -> অ্যাডমিন অ্যাপ্রুভ -> তবেই key + ডকুমেন্ট। Key-এর আসল লেখা
+   ডাটাবেসে কখনো plaintext থাকে না: শুধু hash + স্টক-চাবি দিয়ে
+   encrypted কপি থাকে, আসল key বটের ইনবক্সে একবার পাঠানো হয়। */
+function apiStatusBn(s){ return {pending:"⏳ অ্যাপ্রুভের অপেক্ষায়",approved:"✅ অ্যাপ্রুভ হয়েছে",rejected:"❌ রিজেক্ট হয়েছে",suspended:"⏸️ সাময়িক বন্ধ",revoked:"🚫 বাতিল করা হয়েছে"}[s]||s||""; }
+function apiDocsText(){
+  var app=S.apiApp||{};
+  return [
+"MarketNova Store — Reseller API Document",
+"=========================================",
+"Key ID (public): "+(app.keyId||"mk_..."),
+"API Key (secret): বটের ইনবক্সে পাঠানো হয়েছে। কাউকে দেবেন না, কোডে সরাসরি লিখবেন না — environment variable-এ রাখুন।",
+"",
+"কীভাবে কাজ করে:",
+"1) আপনার বট/ওয়েবসাইট/মিনি অ্যাপ থেকে নিচের ঠিকানায় একটা request পাঠান।",
+"2) সিস্টেম যাচাই করে আপনার MarketNova ব্যালেন্স থেকে টাকা কেটে স্টক থেকে প্রোডাক্ট দেয়। ব্যালেন্স না থাকলে অর্ডার হবে না।",
+"3) উত্তর encrypted থাকে — শুধু আপনার API key দিয়েই খোলা যায়।",
+"",
+"ঠিকানা (Supabase REST):",
+"POST https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs",
+"Headers: apikey: <publishable key নিচে>, Authorization: Bearer <publishable key>, Content-Type: application/json, Prefer: resolution=merge-duplicates",
+"Publishable key: "+SB_KEY,
+"",
+"Request body (JSON):",
+'{"collection":"devstore_apirequests","id":"<keyId>_<requestId>","data":{',
+'  "keyId":"'+(app.keyId||"mk_...")+'", "requestId":"আপনার নিজের unique id (একই অর্ডারে আবার পাঠালে একই requestId রাখুন — দুইবার টাকা কাটবে না)",',
+'  "action":"buy | products | balance", "productId":"sellprod_...", "qty":1, "planLabel":"",',
+'  "ts": <unix seconds>, "signature":"<hmac hex>", "status":"pending"}}',
+"",
+"Signature: HMAC-SHA256(apiKey, action|productId|qty|planLabel|ts|requestId) — hex লেখা।",
+"ts এখনকার সময়ের ১০ মিনিটের মধ্যে হতে হবে।",
+"",
+"উত্তর পড়ুন:",
+"GET .../devstore_docs?select=data&collection=eq.devstore_apirequests&id=eq.<keyId>_<requestId>",
+"status done হলে data.resultEnc খুলুন: key = SHA256(apiKey), ফরম্যাট api1:<nonce b64>:<tag b64>:<cipher b64>,",
+"cipher = plain XOR SHA256(key+nonce+counter32be) stream, tag = HMAC-SHA256(key, nonce+cipher)-এর প্রথম 16 byte (b64)।",
+"খুললে JSON পাবেন: buy হলে {ok,orderId,productId,title,qty,unitPrice,total,balanceAfter,items:[...]}",
+"products হলে {ok,products:[{id,title,price,stock,minQty,plans}]} — balance হলে {ok,balance}।",
+"status error হলে data.error-এ কারণ থাকবে (insufficient_balance / out_of_stock / rate_limited ইত্যাদি), টাকা কাটবে না।",
+"",
+"সীমা: মিনিটে ৩০ request, দিনে ৫০০ request, এক অর্ডারে সর্বোচ্চ ৫০০ পিস।",
+"শুধু অটোমেটিক (শিট) স্টকের প্রোডাক্ট API-তে যাবে; ম্যানুয়াল স্টক API-তে যাবে না।",
+"",
+"Python উদাহরণ:",
+"import hashlib, hmac, json, time, uuid, requests",
+"KEY_ID='...'  # উপরের Key ID",
+"API_KEY='...' # বটের ইনবক্সে পাওয়া secret key",
+"SB='https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs'",
+"PUB='"+SB_KEY+"'",
+"H={'apikey':PUB,'Authorization':'Bearer '+PUB,'Content-Type':'application/json'}",
+"def call(action, product_id='', qty=1, plan=''):",
+"    rid=uuid.uuid4().hex[:16]; ts=int(time.time())",
+"    msg=f'{action}|{product_id}|{qty}|{plan}|{ts}|{rid}'",
+"    sig=hmac.new(API_KEY.encode(), msg.encode(), hashlib.sha256).hexdigest()",
+"    doc={'collection':'devstore_apirequests','id':f'{KEY_ID}_{rid}',",
+"         'data':{'keyId':KEY_ID,'requestId':rid,'action':action,'productId':product_id,",
+"                 'qty':qty,'planLabel':plan,'ts':ts,'signature':sig,'status':'pending'}}",
+"    requests.post(SB, headers={**H,'Prefer':'resolution=merge-duplicates'}, json=doc)",
+"    for _ in range(60):",
+"        r=requests.get(SB, headers=H, params={'select':'data','collection':'eq.devstore_apirequests','id':'eq.'+doc['id']}).json()",
+"        d=r[0]['data'] if r else {}",
+"        if d.get('status') in ('done','error'): return d",
+"        time.sleep(1)",
+"# resultEnc খোলা:",
+"import base64",
+"def open_result(enc):",
+"    _,nonce_b64,tag,cipher_b64=enc.split(':',3)",
+"    key=hashlib.sha256(API_KEY.encode()).digest()",
+"    nonce=base64.b64decode(nonce_b64); cipher=base64.b64decode(cipher_b64)",
+"    expect=base64.b64encode(hmac.new(key,nonce+cipher,hashlib.sha256).digest()[:16]).decode()",
+"    assert hmac.compare_digest(expect,tag)",
+"    out=bytearray(); ctr=0",
+"    while len(out)<len(cipher):",
+"        ks=hashlib.sha256(key+nonce+ctr.to_bytes(4,'big')).digest(); ctr+=1",
+"        out+=bytes(a^b for a,b in zip(cipher[len(out):],ks))",
+"    return json.loads(bytes(out[:len(cipher)]).decode())",
+"",
+"নিরাপত্তা: key ফাঁস হলে সাথে সাথে সাপোর্টে জানান — অ্যাডমিন পুরনো key বাতিল করে নতুন দিতে পারবে।"
+].join("\n");
+}
+function apiSectionHtml(){
+  var me=S.me||{}, app=S.apiApp;
+  var h='<h2 class="sec">🔑 API Key — রিসেলার সিস্টেম</h2><div class="panel">';
+  h+='<p style="font-size:14.5px;line-height:1.6">নিজের <b>বট / ওয়েবসাইট / মিনি অ্যাপ</b> থেকে সরাসরি আমাদের স্টক থেকে প্রোডাক্ট বিক্রি করতে চাইলে API key লাগবে।<br>'+
+     '১️⃣ আগে নিচের <b>আবেদন ফর্ম</b> পূরণ করে সাবমিট করুন।<br>'+
+     '২️⃣ অ্যাডমিন দেখে <b>অ্যাপ্রুভ করলেই</b> API key আর ডকুমেন্ট পাবেন — তার আগে পাবেন না।<br>'+
+     '৩️⃣ আপনার অ্যাকাউন্টে <b>ব্যালেন্স থাকতে হবে</b> — API দিয়ে অর্ডার হলেই ওই ব্যালেন্স থেকে টাকা কেটে প্রোডাক্ট যাবে। ব্যালেন্স না থাকলে অর্ডার হবে না।</p>';
+  if(!me.id){ return h+'<div class="notice">আবেদন করতে বট থেকে অ্যাপে ঢুকুন ভাই।</div></div>'; }
+  if(app&&app.status==="approved"){
+    h+='<div class="notice">✅ আপনার API key <b>অ্যাপ্রুভ</b> হয়েছে।<br>🔑 Key ID: <b>'+esc(app.keyId||"")+'</b><br>'+
+       'আসল secret key বটের ইনবক্সে পাঠানো হয়েছে — ওটা কাউকে দেবেন না।<br>'+
+       '💰 এখন ব্যালেন্স: <b>'+taka(me.balance||0)+'</b> • 🛒 API অর্ডার: <b>'+Number(app.totalOrders||0)+'টি</b> • মোট খরচ: <b>'+taka(app.totalSpent||0)+'</b></div>'+
+       '<button class="btn btn-green" data-act="apidocdl">📄 ডকুমেন্ট ফাইল ডাউনলোড করুন</button>'+
+       '<details style="margin-top:10px"><summary>📖 ডকুমেন্ট এখানেই দেখুন</summary><pre style="white-space:pre-wrap;font-size:12px;line-height:1.5">'+esc(apiDocsText())+'</pre></details>';
+    return h+"</div>";
+  }
+  if(app&&app.status==="pending"){
+    return h+'<div class="notice">⏳ আপনার আবেদন জমা হয়েছে — অ্যাডমিন দেখছেন। অ্যাপ্রুভ হলেই বটের ইনবক্সে API key যাবে, আর এখানে ডকুমেন্ট ডাউনলোডের বাটন আসবে।</div></div>';
+  }
+  if(app&&(app.status==="suspended"||app.status==="revoked")){
+    return h+'<div class="notice">🚫 আপনার API key এখন <b>'+apiStatusBn(app.status)+'</b> আছে। কারণ জানতে সাপোর্টে মেসেজ করুন।</div></div>';
+  }
+  if(app&&app.status==="rejected"){
+    h+='<div class="notice">❌ আগের আবেদনটা রিজেক্ট হয়েছে। ঠিক তথ্য দিয়ে আবার আবেদন করতে পারবেন।</div>';
+  }
+  var bal=Number(me.balance||0);
+  if(bal<=0) h+='<div class="notice">⚠️ আবেদনের আগে অ্যাকাউন্টে <b>ব্যালেন্স থাকতে হবে</b> — এখন ব্যালেন্স '+taka(bal)+'। আগে ডিপোজিট করুন, তারপর ফর্ম সাবমিট করুন।</div>';
+  h+='<label class="fl">👤 আপনার নাম *</label><input id="api-name" placeholder="যেমন: মোঃ রাকিব" value="'+esc((app&&app.name)||me.name||"")+'">'+
+     '<label class="fl">✈️ টেলিগ্রাম ইউজারনেম *</label><input id="api-tguser" placeholder="যেমন: @YourUsername" value="'+esc((app&&app.tgUsername)||(me.username?("@"+me.username):""))+'">'+
+     '<label class="fl">📢 টেলিগ্রাম চ্যানেল *</label><input id="api-channel" placeholder="যেমন: @YourChannel বা লিংক" value="'+esc((app&&app.channel)||"")+'">'+
+     '<label class="fl">💬 WhatsApp নম্বর *</label><input id="api-whatsapp" inputmode="tel" placeholder="যেমন: 01XXXXXXXXX" value="'+esc((app&&app.whatsapp)||"")+'">'+
+     '<label class="fl">🎯 কীসের জন্য API key লাগবে? *</label><textarea id="api-purpose" placeholder="যেমন: আমার টেলিগ্রাম বট থেকে VPN অ্যাকাউন্ট বিক্রি করব">'+esc((app&&app.purpose)||"")+'</textarea>'+
+     '<button class="btn btn-main" data-act="apisubmit">📨 আবেদন সাবমিট করুন</button>'+
+     '<div class="small" style="margin-top:6px">সাবমিট করলে আবেদনটা সরাসরি অ্যাডমিনের কাছে যাবে। অ্যাডমিন অ্যাপ্রুভ না করা পর্যন্ত API key বা ডকুমেন্ট পাবেন না।</div>';
+  return h+"</div>";
+}
+function submitApiApplication(){
+  var me=S.me||{}; if(!me.id){ toast("বট থেকে অ্যাপে ঢুকুন ভাই"); return; }
+  if(Number(me.balance||0)<=0){ toast("আগে ডিপোজিট করে ব্যালেন্স রাখুন ভাই"); S.page="deposit"; render(); return; }
+  var g=function(id){ var e=document.getElementById(id); return e?e.value.trim():""; };
+  var name=g("api-name"), tg=g("api-tguser"), ch=g("api-channel"), wa=g("api-whatsapp"), pu=g("api-purpose");
+  if(name.length<3){ toast("আপনার নামটা লিখুন ভাই"); return; }
+  if(!/^@?[A-Za-z0-9_]{4,}$/.test(tg.replace(/\s/g,""))){ toast("টেলিগ্রাম ইউজারনেম ঠিক করে লিখুন ভাই — যেমন @YourUsername"); return; }
+  if(ch.length<4){ toast("টেলিগ্রাম চ্যানেলের আইডি/লিংক দিন ভাই"); return; }
+  if(wa.replace(/[^0-9]/g,"").length<11){ toast("WhatsApp নম্বরটা ঠিক করে দিন ভাই"); return; }
+  if(pu.length<10){ toast("কীসের জন্য API key লাগবে, একটু লিখে দিন ভাই"); return; }
+  if(!confirm("আবেদনটা অ্যাডমিনের কাছে পাঠাবেন?")) return;
+  toast("⏳ আবেদন পাঠানো হচ্ছে...");
+  var now=new Date().toISOString();
+  var doc={uid:me.id,tgId:me.tgId||"",userName:me.name||"",name:name,
+    tgUsername:tg.charAt(0)==="@"?tg:("@"+tg),channel:ch,whatsapp:wa,purpose:pu,
+    status:"pending",createdAt:(S.apiApp&&S.apiApp.createdAt)||now,updatedAt:now,
+    keyId:"",keyHash:"",keyEnc:"",keyDelivered:false,totalOrders:0,totalSpent:0};
+  fsPut(C.apiapps,me.id,doc).then(function(){
+    S.apiApp=Object.assign({id:me.id},doc);
+    var mid=uid2("msg"), txt="🔑 নতুন API key আবেদন এসেছে ভাই\n👤 "+name+" ("+doc.tgUsername+")\n📢 চ্যানেল: "+ch+"\n💬 WhatsApp: "+wa+"\n🎯 কারণ: "+pu+"\n💰 ব্যালেন্স: "+taka(me.balance||0)+"\nঅ্যাডমিন প্যানেল → 🔑 API Key থেকে অ্যাপ্রুভ/রিজেক্ট করুন।";
+    return fsPut(C.messages,mid,{kind:"direct",type:"text",text:txt,caption:txt,targetUid:"",targetTgId:"7169508726",targetName:"",mediaChunks:0,mediaMime:"",mediaName:"",status:"pending",total:0,sent:0,failed:0,error:"",createdAt:now}).catch(function(){});
+  }).then(function(){ render(); toast("✅ আবেদন জমা হয়েছে — অ্যাপ্রুভ হলেই বটের ইনবক্সে key যাবে"); })
+    .catch(function(e){ toast("আবেদন যায়নি: "+e.message); });
+}
+function downloadApiDocs(){
+  if(!S.apiApp||S.apiApp.status!=="approved"){ toast("অ্যাপ্রুভ হলেই ডকুমেন্ট পাবেন ভাই"); return; }
+  var blob=new Blob([apiDocsText()],{type:"text/plain;charset=utf-8"});
+  var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="marketnova-api-document.txt"; document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
+  toast("📄 ডকুমেন্ট ডাউনলোড হচ্ছে");
+}
+function sha256Hex(text){
+  return crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(text))).then(function(h){
+    return Array.prototype.map.call(new Uint8Array(h),function(b){return ("0"+b.toString(16)).slice(-2);}).join("");
+  });
+}
+function randHex(n){
+  var b=crypto.getRandomValues(new Uint8Array(n));
+  return Array.prototype.map.call(b,function(x){return ("0"+x.toString(16)).slice(-2);}).join("");
+}
+function issueApiKey(app,regen){
+  if(!stockKeyBytes()){ toast("স্টক সুরক্ষার চাবি এই পেজে নেই — গোপন অ্যাডমিন লিংক থেকে খুলুন ভাই"); return; }
+  var msg=regen?("পুরনো key বাতিল করে নতুন key দেবেন? পুরনোটা সাথে সাথে বন্ধ হয়ে যাবে।")
+               :("এই আবেদন অ্যাপ্রুভ করে API key দেবেন?");
+  if(!confirm(msg)) return;
+  var key="mn_live_"+randHex(24), keyId="mk_"+randHex(6), now=new Date().toISOString();
+  toast("⏳ key তৈরি হচ্ছে...");
+  Promise.all([sha256Hex(key),encryptPiece(key)]).then(function(r){
+    return fsPut(C.apiapps,app.id,{status:"approved",keyId:keyId,keyHash:r[0],keyEnc:r[1],
+      keyDelivered:false,approvedAt:now,updatedAt:now,revokedAt:""},
+      ["status","keyId","keyHash","keyEnc","keyDelivered","approvedAt","updatedAt","revokedAt"]);
+  }).then(function(){ reloadAll("✅ অ্যাপ্রুভ হয়েছে — key বটের ইনবক্সে যাবে"); })
+    .catch(function(e){ toast("হয়নি: "+e.message); });
+}
+function adminApiKeys(){
+  var apps=(S.apiApps||[]).slice().sort(function(a,b){
+    var rank={pending:0,approved:1,suspended:2,rejected:3,revoked:4};
+    return (rank[a.status]==null?9:rank[a.status])-(rank[b.status]==null?9:rank[b.status]) ||
+      String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||""));
+  });
+  var pend=apps.filter(function(a){return a.status==="pending";}).length;
+  var h='<h2 class="sec">🔑 API Key — রিসেলার কন্ট্রোল ('+pend+'টি আবেদন অপেক্ষায়)</h2>'+
+    '<div class="notice">আবেদন দেখে <b>অ্যাপ্রুভ</b> করলেই key তৈরি হয়ে ইউজারের বটের ইনবক্সে যাবে, ডকুমেন্টও তখনই পাবে। অ্যাপ্রুভের আগে key/ডকুমেন্ট কিছুই পাবে না। API অর্ডারে ইউজারের ব্যালেন্স থেকে টাকা কেটে স্টক থেকে প্রোডাক্ট যাবে।</div>';
+  if(!apps.length) return h+'<div class="empty">এখনো কোনো API key আবেদন আসেনি।</div>';
+  h+=apps.map(function(a){
+    var u=(S.users||[]).filter(function(x){return x.id===a.uid||x.id===a.id;})[0]||{};
+    var hh='<div class="mini"><div class="tt">👤 '+esc(a.name||a.userName||"ইউজার")+' <span class="badge '+(a.status==="approved"?"b-ok":(a.status==="pending"?"b-pend":"b-rej"))+'">'+apiStatusBn(a.status)+'</span></div>'+
+      '<div class="small">✈️ '+esc(a.tgUsername||"")+' • 🆔 '+esc(a.tgId||u.tgId||"")+'<br>📢 চ্যানেল: '+esc(a.channel||"")+'<br>💬 WhatsApp: '+esc(a.whatsapp||"")+
+      '<br>🎯 কারণ: '+esc(a.purpose||"")+'<br>💰 ব্যালেন্স: <b>'+taka(u.balance||0)+'</b> • আবেদন: '+fmtDate(a.createdAt)+
+      (a.keyId?'<br>🔑 Key ID: <b>'+esc(a.keyId)+'</b>'+(a.keyDelivered?" • key ইনবক্সে পাঠানো হয়েছে":" • key ইনবক্সে যাওয়ার অপেক্ষায়"):"")+
+      '<br>🛒 API অর্ডার: '+Number(a.totalOrders||0)+'টি • মোট খরচ: '+taka(a.totalSpent||0)+
+      (a.lastUsedAt?' • শেষ ব্যবহার: '+fmtDate(a.lastUsedAt):"")+'</div>';
+    if(a.status==="pending"){
+      hh+='<div class="rowbtns"><button class="btn btn-green" data-act="apiapprove" data-v="'+a.id+'">✅ অ্যাপ্রুভ + key দিন</button>'+
+          '<button class="btn btn-red" data-act="apireject" data-v="'+a.id+'">❌ রিজেক্ট</button></div>';
+    }else if(a.status==="approved"){
+      hh+='<div class="rowbtns"><button class="btn btn-blue" data-act="apiregen" data-v="'+a.id+'">🔄 নতুন key দিন</button>'+
+          '<button class="btn btn-red" data-act="apisuspend" data-v="'+a.id+'">⏸️ সাময়িক বন্ধ</button></div>'+
+          '<button class="btn btn-red" data-act="apirevoke" data-v="'+a.id+'">🚫 key বাতিল করুন</button>';
+    }else if(a.status==="suspended"){
+      hh+='<div class="rowbtns"><button class="btn btn-green" data-act="apiunsuspend" data-v="'+a.id+'">▶️ আবার চালু করুন</button>'+
+          '<button class="btn btn-red" data-act="apirevoke" data-v="'+a.id+'">🚫 key বাতিল করুন</button></div>';
+    }
+    return hh+"</div>";
+  }).join("");
+  return h;
+}
+function apiAdminAction(act,id){
+  var app=(S.apiApps||[]).filter(function(a){return a.id===id;})[0]; if(!app) return;
+  var now=new Date().toISOString();
+  if(act==="apiapprove") return issueApiKey(app,false);
+  if(act==="apiregen") return issueApiKey(app,true);
+  var conf={apireject:"আবেদনটা রিজেক্ট করবেন?",apisuspend:"API key সাময়িক বন্ধ করবেন? অর্ডার বন্ধ থাকবে।",
+    apiunsuspend:"API key আবার চালু করবেন?",apirevoke:"key পুরোপুরি বাতিল করবেন? এটা আর চলবে না।"}[act];
+  if(!confirm(conf)) return;
+  var fields={updatedAt:now};
+  if(act==="apireject") fields.status="rejected";
+  if(act==="apisuspend") fields.status="suspended";
+  if(act==="apiunsuspend") fields.status="approved";
+  if(act==="apirevoke"){ fields.status="revoked"; fields.keyHash=""; fields.keyEnc=""; fields.revokedAt=now; }
+  fsPut(C.apiapps,id,fields,Object.keys(fields)).then(function(){
+    reloadAll("✅ হয়ে গেছে ভাই");
+  }).catch(function(e){ toast("হয়নি: "+e.message); });
+}
 /* ---------- actions ---------- */
 function reloadAll(msg){
   if(IS_ADMIN&&msg&&/সেভ|যোগ হয়েছে|তৈরি হয়েছে|আপডেট হয়েছে/.test(msg)) requestBackup();
@@ -3798,6 +4027,9 @@ document.addEventListener("click",function(ev){
   }
   else if(act==="delbuyerfield"){ var _br=el.closest(".bfrow"); if(_br){ _br.remove(); renumberBuyerFields(v); } }
   else if(act==="buy"){ doBuy(v); }
+  else if(act==="apisubmit"){ submitApiApplication(); }
+  else if(act==="apidocdl"){ downloadApiDocs(); }
+  else if(act==="apiapprove"||act==="apireject"||act==="apisuspend"||act==="apiunsuspend"||act==="apirevoke"||act==="apiregen"){ apiAdminAction(act,v); }
   else if(act==="download"){ downloadFile(v); }
   else if(act==="paymethod"){ var _da=document.getElementById("dep-amount"),_dt=document.getElementById("dep-txn");
     if(_da) S.depAmount=_da.value; if(_dt) S.depTxn=_dt.value;
