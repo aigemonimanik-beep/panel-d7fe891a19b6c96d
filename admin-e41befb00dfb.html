@@ -802,15 +802,14 @@ function selPlanIdx(p){ var pls=prodPlans(p); if(!pls.length) return -1;
   var i=(S.buyId===p.id)?Number(S.buyPlanIdx||0):0; if(i<0||i>=pls.length)i=0; return i; }
 function selPlan(p){ var pls=prodPlans(p), i=selPlanIdx(p); return i<0?null:pls[i]; }
 function planStockOf(pl){ return (pl&&pl.stock!==null&&pl.stock!==undefined)?Math.max(0,Number(pl.stock||0)):null; }
-function sellAvailStock(p){ var ps=planStockOf(selPlan(p)); return ps!==null?ps:sellTotalStock(p); }
-function sellAnyStock(p){ var pls=prodPlans(p);
-  if(pls.length&&pls.every(function(x){return planStockOf(x)!==null;}))
-    return pls.reduce(function(a,x){return a+planStockOf(x);},0);
-  return Math.max(sellTotalStock(p),pls.reduce(function(a,x){var s=planStockOf(x);return s===null?a:Math.max(a,s);},0)); }
-function sellDisplayStock(p){ var pls=prodPlans(p);
-  if(pls.length&&pls.every(function(x){return planStockOf(x)!==null;}))
-    return pls.reduce(function(a,x){return a+planStockOf(x);},0);
-  return sellTotalStock(p); }
+/* স্টক হিসাবের একটাই নিয়ম (সেল বটের মতো সিরিয়াল):
+   মোট স্টক = শিটের আসল পিস (stockCount, পিসের সংখ্যার সমান রাখা হয়)
+             + ম্যানুয়াল পুল (শুধু ম্যানুয়াল মোডে, আলাদা হাতে-ডেলিভারির ইনভেন্টরি)।
+   প্ল্যান স্টক ওই একই পুলের ভাগ/বরাদ্দ — মোটের ওপর আবার যোগ হবে না। */
+function sellAvailStock(p){ var ps=planStockOf(selPlan(p)), tot=sellTotalStock(p);
+  return ps!==null?Math.min(ps,tot):tot; }
+function sellAnyStock(p){ return sellTotalStock(p); }
+function sellDisplayStock(p){ return sellTotalStock(p); }
 function planStockSummary(p){ var pls=prodPlans(p);
   if(!pls.some(function(x){return planStockOf(x)!==null;})) return "";
   return "<br>🏷️ "+pls.map(function(x){var s=planStockOf(x);
@@ -822,7 +821,7 @@ function plansHtml(p){
   return '<div class="small" style="margin-top:12px;font-weight:700">Choose plan — প্ল্যান বাছুন:</div><div class="planrow" id="plan-row">'+
     pls.map(function(x,i){var s=planStockOf(x);
       return '<button class="planbtn'+(i===cur?" on":"")+'" data-act="buyplan" data-v="'+i+'"><span class="pl">'+esc(x.label)+'</span><span class="pp">'+taka(x.price)+'</span>'+
-      (s!==null?'<span class="ps">'+(s>0?"📦 স্টক "+s+" পিস":"❌ স্টক নাই")+"</span>":"")+"</button>";}).join("")+"</div>";
+      (s!==null?'<span class="ps">'+(Math.min(s,sellTotalStock(p))>0?"📦 স্টক "+Math.min(s,sellTotalStock(p))+" পিস":"❌ স্টক নাই")+"</span>":"")+"</button>";}).join("")+"</div>";
 }
 function planEditorHtml(prefix,p){
   var pls=prodPlans(p);
@@ -1036,11 +1035,8 @@ function claimSellPiece(productId){
     return tryChunk(0);
   }).then(function(piece){
     if(piece==null) return null;
-    return fsGet(C.sellproducts,productId).then(function(pr){
-      if(pr) return fsPut(C.sellproducts,productId,
-        {stockCount:Math.max(0,Number(pr.stockCount||0)-1)},["stockCount"]).then(function(){ return piece; });
-      return piece;
-    }).catch(function(){ return piece; });
+    return recountSellStock(productId).then(function(){ return piece; })
+      .catch(function(){ return piece; });
   });
 }
 function claimSellPieces(productId,qty){
@@ -1095,6 +1091,13 @@ function adjustPlanStock(col,productId,planIdx,planLabel,delta){
   }
   return attempt();
 }
+function recountSellStock(productId){
+  /* stockCount সবসময় আসল পিসের সংখ্যা — যোগ/বিয়োগের অন্ধ হিসাব নয় */
+  return fsQuery(C.sellstock,"productId",productId).then(function(chunks){
+    var n=chunks.reduce(function(a,c){return a+((c.pieces||[]).length);},0);
+    return fsPut(C.sellproducts,productId,{stockCount:n},["stockCount"]).then(function(){ return n; });
+  });
+}
 function addSellStock(productId,newPieces){
   return fsQuery(C.sellstock,"productId",productId).then(function(chunks){
     chunks.sort(function(a,b){return String(a.createdAt||"").localeCompare(String(b.createdAt||""));});
@@ -1111,11 +1114,7 @@ function addSellStock(productId,newPieces){
           {productId:productId,pieces:part,createdAt:new Date().toISOString()}); });
       })(queue.splice(0,200));
     }
-    return step.then(function(){ return fsGet(C.sellproducts,productId); })
-      .then(function(pr){
-        var n=Number(pr?pr.stockCount||0:0)+newPieces.length;
-        return fsPut(C.sellproducts,productId,{stockCount:n},["stockCount"]).then(function(){ return n; });
-      });
+    return step.then(function(){ return recountSellStock(productId); });
   });
 }
 function parseStockText(text,isCsv){
@@ -1211,7 +1210,7 @@ function addStockPiecesFlow(pieces,msg){
   if(!confirm(pieces.length+" পিস স্টক পাওয়া গেছে। যোগ করবেন?")){ if(msg) msg.textContent=""; return Promise.resolve(); }
   toast("⏳ স্টক যোগ হচ্ছে...");
   return encryptPieces(pieces).then(function(enc){ return addSellStock(S.sellStockFor,enc); }).then(function(n){
-    S.sellStockPieces=null; reloadAll("✅ "+pieces.length+" পিস স্টক যোগ হয়েছে, এখন মোট "+n+" পিস");
+    S.sellStockPieces=null; reloadAll("✅ "+pieces.length+" পিস স্টক যোগ হয়েছে, শিটে এখন আসল পিস "+n+"টা");
     setTimeout(loadSellStockPieces,600);
   });
 }
@@ -1484,8 +1483,8 @@ function doSellBuy(p){
     S.me.balance=nb;
     /* আলাদা প্ল্যান-স্টক থাকলে ওখান থেকেই কমবে (ম্যানুয়াল স্টক থেকে আবার না);
        না থাকলে আগের নিয়ম: ম্যানুয়াল হলে manualStock, অটো হলে শিট পিস। */
-    var reserve=_plStock!==null?adjustPlanStock(C.sellproducts,p.id,_plIdx,_pl.label,-qty)
-      :(manual?adjustManualStock(p.id,-qty):Promise.resolve(0));
+    var reserve=(_plStock!==null?adjustPlanStock(C.sellproducts,p.id,_plIdx,_pl.label,-qty):Promise.resolve(0))
+      .then(function(){ return manual?adjustManualStock(p.id,-qty):0; });
     return reserve.then(function(){
       var order={ uid:S.me.id, userName:S.me.name||"", tgId:S.me.tgId||"", productId:p.id,
         title:sellTitle(p), option:manual?"manual":"instant", kind:"sell",
@@ -1498,7 +1497,7 @@ function doSellBuy(p){
       return fsPut(C.orders,oid,order).then(function(){
         order.id=oid; S.myOrders=[order].concat(S.myOrders||[]);
         if(_plStock!==null&&Array.isArray(p.plans)&&p.plans[_plIdx]) p.plans[_plIdx].stock=Math.max(0,_plStock-qty);
-        else if(manual) p.manualStock=Math.max(0,Number(p.manualStock||0)-qty);
+        if(manual) p.manualStock=Math.max(0,Number(p.manualStock||0)-qty);
         S.page="history"; render();
         showInboxSuccess(sellTitle(p)+(_pl?" • "+_pl.label:"")+" — "+qty+" পিস",
           manual?"অ্যাডমিন নিজে হাতে অ্যাকাউন্ট পাঠিয়ে দিবেন — ডেলিভারি হলেই বটের ইনবক্সে জানিয়ে দেওয়া হবে, একটু অপেক্ষা করুন।"
@@ -1506,8 +1505,8 @@ function doSellBuy(p){
           orderExplainHtml(order));
         setTimeout(function(){ reloadAll(); },8000);
       }).catch(function(e){
-        var undo=_plStock!==null?adjustPlanStock(C.sellproducts,p.id,_plIdx,_pl.label,qty)
-          :(manual?adjustManualStock(p.id,qty):Promise.resolve());
+        var undo=(_plStock!==null?adjustPlanStock(C.sellproducts,p.id,_plIdx,_pl.label,qty):Promise.resolve())
+          .then(function(){ return manual?adjustManualStock(p.id,qty):null; });
         return undo.then(function(){ return changeBalance(S.me.id,total,true,"refund","buy-failed"); })
           .then(function(nb2){ S.me.balance=nb2;
             showBuyError("অর্ডারটা পাঠানো যায়নি, টাকা ব্যালেন্সে ফেরত দেওয়া হয়েছে। আবার চেষ্টা করুন।"); });
@@ -2055,7 +2054,7 @@ function render(){
         if(!confirm(pieces.length+" পিস স্টক পাওয়া গেছে। যোগ করবেন?")){ if(msg) msg.textContent=""; return; }
         toast("⏳ স্টক যোগ হচ্ছে...");
         return encryptPieces(pieces).then(function(enc){ return addSellStock(S.sellStockFor,enc); }).then(function(n){
-          S.sellStockPieces=null; reloadAll("✅ "+pieces.length+" পিস স্টক যোগ হয়েছে, এখন মোট "+n+" পিস");
+          S.sellStockPieces=null; reloadAll("✅ "+pieces.length+" পিস স্টক যোগ হয়েছে, শিটে এখন আসল পিস "+n+"টা");
           setTimeout(loadSellStockPieces,600);
         });
       }).catch(function(e){ if(msg) msg.textContent="⚠️ ফাইল পড়া যায়নি: "+e.message; });
@@ -2324,7 +2323,7 @@ function adminSellEdit(){
   h+='<label class="fl">🤝 সেলের ধরন</label><select id="sp-mode">'+
      '<option value="auto"'+(mode==="auto"?" selected":"")+'>🟢⚡ অটোমেটিক সেল (শিট ফাইলে স্টক)</option>'+
      '<option value="manual"'+(mode==="manual"?" selected":"")+'>🟣🤝 ম্যানুয়ালি সেল (হাতে পাঠাব)</option></select>';
-  h+='<label class="fl">📦 স্টক সংখ্যা — এডিট করা যাবে (ম্যানুয়ালি সেলে ইউজার এই সংখ্যাটাই স্টক হিসেবে দেখবে)</label>'+
+  h+='<label class="fl">🤝 ম্যানুয়াল পুলের স্টক সংখ্যা (শিট পিসের বাইরে আলাদা হাতে-ডেলিভারির ইনভেন্টরি; শিটে স্টক রাখলে এখানে আবার বসাবেন না — ডাবল হিসাব হবে)</label>'+
      '<input id="sp-manualstock" type="number" value="'+esc(Number(p.manualStock||0))+'">';
   h+='<label class="fl">🟡⏳ কতদিন ব্যবহার করা যাবে (দিন, না থাকলে 0)</label>'+
      '<input id="sp-days" type="number" value="'+esc(Number(p.durationDays||0))+'">';
@@ -2368,24 +2367,36 @@ function adminSellStock(){
      '<textarea id="stock-manual" placeholder="প্রতি লাইনে একটা করে আইডি/অ্যাকাউন্ট লিখুন" style="min-height:110px"></textarea>'+
      '<button class="btn btn-main" data-act="addstockmanual" data-v="'+p.id+'">➕ স্টক যোগ করুন</button></div>';
   h+='<div class="panel"><div style="font-weight:700">🔵🔢 ম্যানুয়াল স্টক সংখ্যা বসান</div>'+
-     '<div class="small">ম্যানুয়ালি সেলে ইউজাররা এই সংখ্যাটাই স্টক হিসেবে দেখবে। কিনলে আপনার কাছে অর্ডার আসবে, হাতে পাঠিয়ে দিবেন।</div>'+
+     '<div class="small">এটা শিট পিসের বাইরে আলাদা ম্যানুয়াল ইনভেন্টরি। মোট স্টক = শিট পিস + এই সংখ্যা। শিটে যেই পিস রেখেছেন সেটা এখানে আবার বসালে ডাবল দেখাবে।</div>'+
      '<label class="fl">স্টকে কত পিস আছে</label><input id="stock-manual-count" type="number" value="'+esc(Number(p.manualStock||0))+'">'+
      '<div class="rowbtns"><button class="copybtn" data-act="setmanualstock" data-v="'+p.id+'">💾 সংখ্যা বসান</button>'+
      '<button class="copybtn" data-act="addmanualstock" data-v="'+p.id+'">➕ এই সংখ্যা যোগ করুন</button></div>'+
      '<label class="fl">🤝 সেলের ধরন</label><div class="small">এখন: <b>'+(p.mode==="manual"?"🟣🤝 ম্যানুয়ালি হাতে সেল":"🟢⚡ অটোমেটিক সেল")+'</b></div>'+
      '<button class="btn btn-blue" data-act="togglesellmode" data-v="'+p.id+'">🟣🤝 ম্যানুয়ালি সেল চালু/বন্ধ</button></div>';
-  h+='<h2 class="sec">📦 শিট স্টকের পিসগুলো</h2>';
+  h+='<h2 class="sec">📦 শিট স্টকের পিসগুলো (সিরিয়াল অনুযায়ী — বিক্রি হলে উপর থেকে কমে)</h2>';
+  if(S.sellStockPieces&&S.sellStockPieces.length)
+    h+='<input id="stock-search" type="search" placeholder="🔎 আইডি/পিস খুঁজুন..." oninput="filterStockPieces(this.value)" style="margin:6px 0">'
+      +'<div class="small" id="stock-search-count">মোট '+S.sellStockPieces.length+' পিস</div>';
   if(S.sellStockPieces===null) h+='<div class="empty">লোড হচ্ছে...</div>';
   else if(!S.sellStockPieces.length) h+='<div class="empty">শিট স্টক খালি। উপরে ফাইল দিয়ে বা হাতে লিখে স্টক যোগ করুন।</div>';
   else{
     h+='<button class="btn btn-red" data-act="clearstock" data-v="'+p.id+'">🗑 সব শিট স্টক মুছুন ('+S.sellStockPieces.length+' পিস)</button>';
     h+=S.sellStockPieces.slice(0,300).map(function(pc,i){
-      return '<div class="listrow"><div class="grow"><div class="ss" style="word-break:break-all">'+(i+1)+". "+esc(pc.text)+'</div></div>'+
+      return '<div class="listrow stockpiece" data-search="'+esc(String(pc.text).toLowerCase())+'"><div class="grow"><div class="ss" style="word-break:break-all">'+(i+1)+". "+esc(pc.text)+'</div></div>'+
         '<button class="copybtn" style="background:#ef4444;color:#fff" data-act="delstockpiece" data-v="'+pc.chunkId+":"+pc.index+'">মুছুন</button></div>';
     }).join("");
     if(S.sellStockPieces.length>300) h+='<div class="small">প্রথম ৩০০ পিস দেখানো হচ্ছে, মোট '+S.sellStockPieces.length+' পিস।</div>';
   }
   return h;
+}
+function filterStockPieces(q){
+  q=String(q||"").trim().toLowerCase(); var shown=0;
+  Array.prototype.forEach.call(document.querySelectorAll(".stockpiece"),function(row){
+    var hit=!q||(row.getAttribute("data-search")||"").indexOf(q)>=0;
+    row.style.display=hit?"":"none"; if(hit)shown++;
+  });
+  var c=document.getElementById("stock-search-count");
+  if(c) c.textContent=q?("খুঁজে পাওয়া গেছে "+shown+" পিস"):"";
 }
 function loadSellStockPieces(){
   var pid=S.sellStockFor; if(!pid) return;
@@ -3412,8 +3423,8 @@ document.addEventListener("click",function(ev){
       return fsPut(C.orders,v,{status:"rejected",deliveryMsg:reason.trim()||"অ্যাডমিন বাতিল করেছেন"},
           ["status","deliveryMsg"],fresh._ut).then(function(){
         var restore=!fresh.productId?Promise.resolve()
-          :(fresh.planStockUsed?adjustPlanStock(C.sellproducts,fresh.productId,fresh.planIdx,fresh.planLabel,Number(fresh.qty||0))
-                               :adjustManualStock(fresh.productId,Number(fresh.qty||0)));
+          :(fresh.planStockUsed?adjustPlanStock(C.sellproducts,fresh.productId,fresh.planIdx,fresh.planLabel,Number(fresh.qty||0)):Promise.resolve())
+            .then(function(){ return fresh.option==="manual"?adjustManualStock(fresh.productId,Number(fresh.qty||0)):null; });
         return restore.then(function(){
           return changeBalance(fresh.uid,Number(fresh.price||0),true,"refund-manual-reject",v);
         });
@@ -3434,8 +3445,7 @@ document.addEventListener("click",function(ev){
     var pr3=S.sellProducts.filter(function(x){return x.id===v;})[0];
     if(!pr3) return;
     var nm=pr3.mode==="manual"?"auto":"manual";
-    var patch={mode:nm};
-    if(nm==="manual"&&!Number(pr3.manualStock||0)) patch.manualStock=sellSheetStock(pr3);
+    var patch={mode:nm}; /* ম্যানুয়াল পুল আলাদা — শিট সংখ্যা কপি করলে ডাবল হিসাব হয়, তাই নয় */
     fsPut(C.sellproducts,v,patch,Object.keys(patch))
       .then(function(){ reloadAll(nm==="manual"?"🟣🤝 এখন ম্যানুয়ালি হাতে সেল":"🟢⚡ এখন অটোমেটিক সেল");
         setTimeout(loadSellStockPieces,600); })
@@ -3468,7 +3478,7 @@ document.addEventListener("click",function(ev){
     if(!pieces.length){ toast("স্টক লিখুন — প্রতি লাইনে এক পিস"); return; }
     toast("⏳ স্টক যোগ হচ্ছে...");
     encryptPieces(pieces).then(function(enc){ return addSellStock(v,enc); }).then(function(n){
-      S.sellStockPieces=null; reloadAll("✅ "+pieces.length+" পিস স্টক যোগ হয়েছে, এখন মোট "+n+" পিস");
+      S.sellStockPieces=null; reloadAll("✅ "+pieces.length+" পিস স্টক যোগ হয়েছে, শিটে এখন আসল পিস "+n+"টা");
       setTimeout(loadSellStockPieces,600);
     }).catch(function(e){ toast("স্টক যোগ হয়নি: "+e.message); });
   }
@@ -3479,9 +3489,7 @@ document.addEventListener("click",function(ev){
       if(!ch||!ch.pieces||idx>=ch.pieces.length) throw new Error("পিসটা পাওয়া যায়নি, রিফ্রেশ করুন");
       var pcs=ch.pieces.slice(); pcs.splice(idx,1);
       var step=pcs.length?fsPut(C.sellstock,chunkId,{pieces:pcs},["pieces"],ch._ut):fsDelete(C.sellstock,chunkId);
-      return step.then(function(){ return fsGet(C.sellproducts,S.sellStockFor); })
-        .then(function(pr){ if(pr) return fsPut(C.sellproducts,S.sellStockFor,
-          {stockCount:Math.max(0,Number(pr.stockCount||0)-1)},["stockCount"]); });
+      return step.then(function(){ return recountSellStock(S.sellStockFor); });
     }).then(function(){ S.sellStockPieces=null; reloadAll("🗑 পিস মুছে ফেলা হয়েছে"); setTimeout(loadSellStockPieces,600); })
       .catch(function(e){ toast("মোছা যায়নি: "+e.message); });
   }
