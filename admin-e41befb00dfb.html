@@ -4204,8 +4204,9 @@ function apiAdminAction(act,id){
 }
 
 /* ---------- SMS app license control ---------- */
-function licDaysLeft(l){ if(!l||!l.expiresAt) return "আনলিমিটেড"; var d=Math.ceil((l.expiresAt-Date.now())/86400000);
-  return d>0?("আরো "+d+" দিন"):"মেয়াদ শেষ"; }
+function licDaysLeft(l){ if(!l||!l.expiresAt) return "আনলিমিটেড"; var ms=l.expiresAt-Date.now();
+  if(ms<=0) return "মেয়াদ শেষ"; var d=Math.floor(ms/86400000),h=Math.floor(ms%86400000/3600000);
+  return "বাকি "+d+" দিন "+h+" ঘণ্টা"; }
 function licStatusBadge(l){
   if(l.status==="approved"&&(!l.expiresAt||l.expiresAt>Date.now())) return '<span class="badge b-ok">✅ চালু • '+licDaysLeft(l)+'</span>';
   if(l.status==="approved") return '<span class="badge b-rej">⌛ মেয়াদ শেষ</span>';
@@ -4221,6 +4222,7 @@ function licCard(l){
     '<button class="btn btn-main" data-act="licunlimited" data-v="'+esc(l.id)+'">♾️ আনলিমিটেড</button></div>'+
     '<div class="rowbtns"><button class="btn btn-ghost" data-act="licextend" data-v="'+esc(l.id)+'">➕ মেয়াদ বাড়ান</button>'+
     '<button class="btn btn-ghost" data-act="licreduce" data-v="'+esc(l.id)+'">➖ মেয়াদ কমান</button></div>'+
+    '<div class="rowbtns"><button class="btn btn-main" data-act="licreset" data-v="'+esc(l.id)+'">🔄 রিসেট (আজ থেকে নতুন মেয়াদ)</button></div>'+
     '<div class="rowbtns"><button class="btn btn-red" data-act="licreject" data-v="'+esc(l.id)+'">❌ রিজেক্ট</button>'+
     '<button class="btn btn-red" data-act="licrevoke" data-v="'+esc(l.id)+'">🚫 বন্ধ করুন</button></div>';
   return h+'</div>'; }
@@ -4285,7 +4287,7 @@ function licSet(key,mode){
   var days=Math.max(1,parseInt(daysEl&&daysEl.value,10)||30);
   var cur=(S.licenses||[]).filter(function(l){return l.id===key;})[0]||{};
   var now=Date.now(), exp=0, status="approved";
-  if(mode==="approve") exp=now+days*86400000;
+  if(mode==="approve"||mode==="reset") exp=now+days*86400000;
   else if(mode==="unlimited") exp=0;
   else if(mode==="extend"){ if(!cur.expiresAt){ toast("এটা আনলিমিটেড ভাই, বাড়ানোর দরকার নেই"); return; }
     exp=Math.max(now,cur.expiresAt)+days*86400000; }
@@ -4295,6 +4297,7 @@ function licSet(key,mode){
   else if(mode==="revoke") status="revoked";
   var conf={approve:key+" — "+days+" দিনের জন্য অ্যাপ্রুভ করবেন?",
     unlimited:key+" — আনলিমিটেড পারমিশন দেবেন?",
+    reset:key+" — রিসেট করে আজ থেকে নতুন "+days+" দিনের মেয়াদ দেবেন? পুরনো মেয়াদ বাদ যাবে।",
     extend:key+" — মেয়াদ আরো "+days+" দিন বাড়াবেন?",
     reduce:key+" — মেয়াদ "+days+" দিন কমাবেন?",
     reject:key+" — রিজেক্ট করবেন? অ্যাপ লক থাকবে।",
@@ -4461,6 +4464,7 @@ document.addEventListener("click",function(ev){
   else if(act==="licapprove"){ licSet(v,"approve"); }
   else if(act==="licunlimited"){ licSet(v,"unlimited"); }
   else if(act==="licextend"){ licSet(v,"extend"); }
+  else if(act==="licreset"){ licSet(v,"reset"); }
   else if(act==="licreduce"){ licSet(v,"reduce"); }
   else if(act==="licreject"){ licSet(v,"reject"); }
   else if(act==="licrevoke"){ licSet(v,"revoke"); }
