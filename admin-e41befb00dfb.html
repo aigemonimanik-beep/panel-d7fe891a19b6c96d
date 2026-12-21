@@ -353,6 +353,21 @@ var DEFAULT_SETTINGS = { appName:"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒�
   notice:"", noticeOn:true, noticeCover:"", covers:[], logoRef:"", coverRefs:[], depositVideoUrl:"", depositVideoFile:"", depositVideoFileName:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
   supportText:"যেকোনো সমস্যা বা প্রশ্ন থাকলে সরাসরি আমাদের টেলিগ্রামে মেসেজ করুন। ডিপোজিট বা কেনাকাটা নিয়ে সমস্যা হলে TrxID / অর্ডারের তথ্য দিয়ে জানাবেন।",
   autoDeposit:true, minDeposit:50, autoRejectMinutes:0, channelLink:"" };
+/* সাপোর্ট/চ্যানেল লিংক: শুধু @আইডি, শুধু আইডি, t.me/... বা পুরো লিংক — যেভাবেই দেওয়া হোক, সামনের https://t.me/ নিজে নিজে বসবে */
+function normTgLink(v){
+  var s=String(v==null?"":v).trim().replace(/\s+/g,"");
+  if(!s) return "";
+  var tg=s.match(/^tg:\/\/resolve\?domain=([A-Za-z0-9_]+)/i);
+  if(tg) return "https://t.me/"+tg[1];
+  if(/^https?:\/\//i.test(s)) return s.replace(/^https?:\/\/(www\.)?(telegram\.me|t\.me)\/@?/i,"https://t.me/");
+  s=s.replace(/^(www\.)?(telegram\.me|t\.me)\//i,"").replace(/^@+/,"").replace(/^\/+/, "");
+  return s?("https://t.me/"+s):"";
+}
+function normSettingsLinks(){
+  if(!S.settings) return;
+  if(S.settings.supportLink) S.settings.supportLink=normTgLink(S.settings.supportLink);
+  if(S.settings.channelLink) S.settings.channelLink=normTgLink(S.settings.channelLink);
+}
 var CAT_ICONS = {"ওয়েবসাইট":"🌐","মিনি অ্যাপ":"📱","অ্যাপস":"📲","টেলিগ্রাম বট":"🤖","টুলস":"🧰","কোডিং ফাইল":"💻"};
 
 /* ---------- Supabase REST (devstore_docs) ---------- */
@@ -792,7 +807,7 @@ function saveCache(){ try{
 function restoreCache(){ try{
   var c=null; try{c=JSON.parse(localStorage.getItem("devstore_cache")||"null");}catch(e){}
   var src=c||SEED_CATALOG; if(!src) return false;
-  S.settings=Object.assign({},DEFAULT_SETTINGS,src.settings||{});
+  S.settings=Object.assign({},DEFAULT_SETTINGS,src.settings||{}); normSettingsLinks();
   S.cats=src.cats||[]; S.products=src.products||[]; S.payments=src.payments||[];
   S.sellCats=src.sellCats||[]; S.sellProducts=src.sellProducts||[];
   if(c&&c.me) S.me=c.me;
@@ -810,7 +825,7 @@ function offlineBanner(){ return OFFLINE?'<div class="noticebar">⚠️ সা�
 /* ---------- load ---------- */
 var _catalogAt=0;
 function applyCatalog(cat){
-  S.settings=Object.assign({},DEFAULT_SETTINGS,cat.settings||{});
+  S.settings=Object.assign({},DEFAULT_SETTINGS,cat.settings||{}); normSettingsLinks();
   S.cats=(cat.cats||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
   S.products=(cat.products||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
   S.payments=(cat.payments||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
@@ -871,7 +886,7 @@ function loadAllFull(){
     fsList(C.sellproducts).catch(function(){return [];})
   ]).then(function(r){
     _vIntro=r[8]||null;
-    S.settings=Object.assign({},DEFAULT_SETTINGS,r[0]||{});
+    S.settings=Object.assign({},DEFAULT_SETTINGS,r[0]||{}); normSettingsLinks();
     S.cats=r[1].sort(function(a,b){return (a.sort||0)-(b.sort||0);});
     S.products=r[2].sort(function(a,b){return (a.sort||0)-(b.sort||0);});
     S.payments=r[3].sort(function(a,b){return (a.sort||0)-(b.sort||0);});
@@ -2107,8 +2122,8 @@ function adminTgHtml(){
   var link=String(S.settings.supportLink||"").trim();
   var text=S.settings.supportText||DEFAULT_SETTINGS.supportText;
   if(!link) return '<div class="rm">'+esc(text)+'</div><div class="rm">অ্যাডমিন ⚙️ অ্যাপ সেটিংস থেকে টেলিগ্রাম সাপোর্ট লিংক বসাতে পারবেন।</div>';
-  var m=link.match(/t\.me\/([A-Za-z0-9_]+)/i), id=m?("@"+m[1]):link;
-  var href=/^https?:\/\//i.test(link)?link:("https://"+link.replace(/^@+/,"t.me/"));
+  var href=normTgLink(link);
+  var m=href.match(/t\.me\/([A-Za-z0-9_]+)/i), id=m?("@"+m[1]):link;
   return '<div class="rm">সমস্যা হলে অ্যাডমিনের সঙ্গে টেলিগ্রামে যোগাযোগ করুন। আপনার ডিপোজিটের TrxID টা জানাবেন।</div>'+
     '<div class="rid">✈️ অ্যাডমিন টেলিগ্রাম আইডি: '+esc(id)+'</div>'+
     '<a href="'+esc(href)+'" target="_blank"><button class="copybtn">✈️ টেলিগ্রামে অ্যাডমিনকে মেসেজ করুন</button></a>';
@@ -2485,11 +2500,10 @@ function pageHistory(){
 }
 function methodName(id){ var m=S.payments.filter(function(x){return x.id===id;})[0]; return m?m.name:id; }
 function pageSupport(){
-  var link=S.settings.supportLink||"https://t.me/SmartBDOfficial_Admin";
+  var link=normTgLink(S.settings.supportLink)||"https://t.me/SmartBDOfficial_Admin";
   var text=S.settings.supportText||DEFAULT_SETTINGS.supportText;
   var m=String(link).match(/t\.me\/([A-Za-z0-9_]+)/i), sid=m?("@"+m[1]):link;
-  var ch=String(S.settings.channelLink||"").trim();
-  var chHref=ch?(/^https?:\/\//i.test(ch)?ch:("https://t.me/"+ch.replace(/^@+/,""))):"";
+  var chHref=normTgLink(S.settings.channelLink);
   var h=topbar()+'<h2 class="sec">🎧 সাপোর্ট</h2><div class="panel">'+
     
     '<p style="font-size:15px;line-height:1.6">'+esc(text).replace(/\n/g,"<br>")+'</p>'+
@@ -3549,10 +3563,11 @@ function adminSettings(){
        '<label class="fl"><input type="checkbox" id="set-depvideo-remove" style="width:auto"> ভিডিও ফাইলটা সরিয়ে ফেলুন</label>':"")+'</div>';
   h+='<label class="fl">👋 বটের /start ওয়েলকাম নোটিশ (ইউজার /start দিলেই বটে এই লেখা যাবে)</label><textarea id="set-welcome" placeholder="খালি রাখলে স্টকে থাকা প্রোডাক্টের নামসহ নিজে নিজে ওয়েলকাম যাবে">'+esc(st.welcomeText||"")+"</textarea>"+
      '<div class="small" style="margin-top:5px"><b>খালি রাখলে</b> স্বাগতম জানিয়ে স্টকে থাকা প্রোডাক্টের <b>শুধু নাম</b> নিজে নিজে লিখে যাবে (স্টক কতগুলো আছে তা লেখা হবে না)। নিজে লিখতে চাইলে এখানে লিখুন; লেখার ভিতরে <b>{name}</b> লিখলে দোকানের নাম আর <b>{products}</b> লিখলে স্টকের প্রোডাক্টের নামের তালিকা বসবে। লিখে নিচের 💾 সেটিংস সেভ করুন চাপুন।</div>';
-  h+='<label class="fl">সাপোর্ট লিংক (টেলিগ্রাম)</label><input id="set-support" value="'+esc(st.supportLink||"")+'">';
+  h+='<label class="fl">🎧 সাপোর্ট আইডি / লিংক (টেলিগ্রাম)</label><input id="set-support" placeholder="শুধু @আইডি দিলেই হবে, যেমন: @MarKetNoa_Buy" value="'+esc(st.supportLink||"")+'">'+
+     '<div class="small" style="margin-top:5px">শুধু <b>@আইডি</b> দিলেই হবে ভাই — সামনে <b>https://t.me/</b> নিজে নিজে বসে যাবে। চাইলে পুরো লিংকও দিতে পারবেন, দুইটাই চলবে।</div>';
   h+='<label class="fl">🎧 সাপোর্টের লেখা (ইউজারদের সাপোর্ট পেজে দেখাবে)</label><textarea id="set-support-text">'+esc(st.supportText||DEFAULT_SETTINGS.supportText)+"</textarea>";
-  h+='<label class="fl">📢 টেলিগ্রাম চ্যানেলের লিংক (সাপোর্ট পেজে সাপোর্ট আইডির নিচে দেখাবে)</label><input id="set-channel" placeholder="যেমন: https://t.me/YourChannel" value="'+esc(st.channelLink||"")+'">'+
-     '<div class="small" style="margin-top:5px">এখানে চ্যানেলের লিংক বসিয়ে নিচের 💾 সেটিংস সেভ করুন বাটনে ট্যাপ করুন — তাহলেই সাপোর্ট পেজে সাপোর্ট আইডির নিচে 📢 টেলিগ্রাম চ্যানেলে জয়েন করুন বাটন চালু হবে, লেখা থাকবে সব আপডেট এখানে পাবেন। লিংক খালি থাকলে চ্যানেলের লেখা দেখাবে, কিন্তু জয়েন বাটন চালু হবে না।</div>';
+  h+='<label class="fl">📢 টেলিগ্রাম চ্যানেলের লিংক (সাপোর্ট পেজে সাপোর্ট আইডির নিচে দেখাবে)</label><input id="set-channel" placeholder="শুধু @চ্যানেলের_আইডি বা পুরো লিংক — যেকোনোটা দিলেই হবে" value="'+esc(st.channelLink||"")+'">'+
+     '<div class="small" style="margin-top:5px">শুধু <b>@চ্যানেলের আইডি</b> দিলেও হবে, সামনের <b>https://t.me/</b> নিজে নিজে বসবে; পুরো লিংক দিলেও চলবে। এখানে চ্যানেলের লিংক বসিয়ে নিচের 💾 সেটিংস সেভ করুন বাটনে ট্যাপ করুন — তাহলেই সাপোর্ট পেজে সাপোর্ট আইডির নিচে 📢 টেলিগ্রাম চ্যানেলে জয়েন করুন বাটন চালু হবে, লেখা থাকবে সব আপডেট এখানে পাবেন। লিংক খালি থাকলে চ্যানেলের লেখা দেখাবে, কিন্তু জয়েন বাটন চালু হবে না।</div>';
   h+='<div class="notice">🚀 হোস্টসহ লাইভে ক্রেতা শুধু দরকারি জিনিসটাই দেবে — মিনি অ্যাপ হলে বটের টোকেন + বটের লিংক (যেমন t.me/YourBot), টেলিগ্রাম বট হলে টোকেন + লিংক + অ্যাডমিন আইডি, বাকি প্রোডাক্টে কিছুই না। প্রোডাক্টের ধরন প্রোডাক্ট এডিট থেকে বদলাতে পারবেন।</div>';
   h+='<label class="fl">সর্বনিম্ন ডিপোজিট (টাকা)</label><input id="set-mindep" type="number" min="0" step="any" value="'+esc(st.minDeposit==null?50:st.minDeposit)+'">'+
      '<div class="small" style="margin-top:5px">যেমন <b>50</b> বসালে ৳৫০-এর নিচে কেউ ডিপোজিট করতে পারবে না, লেখা আসবে "সর্বনিম্ন ৳৫০ ডিপোজিট করতে হবে"। ৳৫০ বা তার উপরে যত খুশি — লক্ষ/কোটি টাকাও — ডিপোজিট করা যাবে, সর্বোচ্চ কোনো সীমা নেই। <b>0 = কোনো সর্বনিম্ন নেই।</b></div>';
@@ -4269,12 +4284,12 @@ function saveSettings(){
       depositVideoFile:depositVideoFile, depositVideoFileName:depositVideoFileName,
       depositOn:document.getElementById("set-deposit-on").checked,
       welcomeText:document.getElementById("set-welcome").value.trim(),
-      supportLink:document.getElementById("set-support").value.trim(),
+      supportLink:normTgLink(document.getElementById("set-support").value),
       supportText:document.getElementById("set-support-text").value.trim(),
       minDeposit:(function(){var v=parseFloat(document.getElementById("set-mindep").value);return isNaN(v)?50:Math.max(0,v);})(),
       autoDeposit:!!S.settings.autoDeposit,
       autoRejectMinutes:Math.max(0,Number(document.getElementById("set-autoreject").value||0)),
-      channelLink:document.getElementById("set-channel").value.trim(),
+      channelLink:normTgLink(document.getElementById("set-channel").value),
       adsEnabled:false, entryAd:false };
     function putSettings(tries){
       return fsPut(C.settings,"main",obj,Object.keys(obj)).then(function(){
