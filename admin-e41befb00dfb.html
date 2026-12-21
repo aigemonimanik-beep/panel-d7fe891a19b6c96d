@@ -286,6 +286,14 @@ textarea{min-height:74px;resize:vertical}
 .coverthumb{width:86px;text-align:center}
 .coverthumb img{width:86px;height:56px;object-fit:cover;border-radius:10px;border:1px solid rgba(255,255,255,.3)}
 .coverthumb label{font-size:11.5px;color:#fca5a5;font-weight:700;display:block;margin-top:3px}
+.coverslot{border:1.5px dashed rgba(255,215,106,.55);border-radius:11px;padding:6px 9px;margin:5px 0;background:rgba(255,255,255,.04)}
+.coverslot input[type=file]{padding:5px;font-size:12.5px}
+.videocard{border:1.5px dashed rgba(255,215,106,.55);border-radius:11px;padding:6px 9px;margin:5px 0;background:rgba(255,255,255,.04)}
+.videocard input{padding:6px 8px;font-size:13px;margin:3px 0}
+.videocard .fl{font-size:13px;margin:5px 0 2px}
+.coverslot .csh{font-weight:800;font-size:13.5px;margin-bottom:3px}
+.coverslot img{width:100%;max-height:62px;object-fit:cover;border-radius:8px;display:block;margin:4px 0}
+.coverslot .csempty{font-size:12.5px;opacity:.85;margin:4px 0}
 .sheetlinkbox{background:rgba(16,185,129,.13);border:1px solid rgba(16,185,129,.55);border-radius:13px;padding:10px 12px;margin:9px 0;font-size:13px;line-height:1.55;word-break:break-all}
 </style>
 </head>
@@ -331,7 +339,7 @@ function sbFetch(qs,opts){
   if(opts.body!==undefined) init.body=JSON.stringify(opts.body);
   return fetch(SB+(qs||""),init).then(function(r){
     return r.text().then(function(t){
-      var j=t?JSON.parse(t):[];
+      var j=[]; try{ j=t?JSON.parse(t):[]; }catch(_e){ if(!r.ok) throw new Error("সার্ভার এরর "+r.status+" — আবার চেষ্টা করুন ভাই"); }
       if(!r.ok) throw new Error((j&&j.message)||("Supabase "+r.status));
       return j;
     });
@@ -434,6 +442,7 @@ function taka(n){ n=Number(n||0); return "৳"+n.toLocaleString("en-IN",{maximum
 function uid2(p){ return p+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function toast(msg){ var t=document.getElementById("toast"); t.innerHTML='<div class="toast">'+esc(msg)+"</div>";
   setTimeout(function(){ t.innerHTML=""; },3400); }
+function errText(e){ return (e&&e.message)?e.message:"আবার চেষ্টা করুন ভাই, ইন্টারনেট চেক করুন"; }
 function fmtDate(iso){ if(!iso) return ""; var d=new Date(iso); if(isNaN(d)) return "";
   return d.toLocaleString("bn-BD",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}); }
 function statusBadge(st){
@@ -609,21 +618,31 @@ function catName(id){ var c=S.cats.filter(function(x){return x.id===id;})[0]; re
 function catIcon(id){ var c=S.cats.filter(function(x){return x.id===id;})[0]; return c?(c.icon||"📦"):"📦"; }
 function compressImage(file,maxDim,quality){
   return new Promise(function(resolve,reject){
-    var img=new Image(),url=URL.createObjectURL(file);
-    img.onload=function(){
-      var w=img.width,h=img.height,sc=Math.min(1,maxDim/Math.max(w,h));
-      var cv=document.createElement("canvas"); cv.width=Math.round(w*sc); cv.height=Math.round(h*sc);
-      cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-      URL.revokeObjectURL(url); resolve(cv.toDataURL("image/jpeg",quality));
-    };
-    img.onerror=reject; img.src=url;
+    function draw(src,w,h){
+      var sc=Math.min(1,maxDim/Math.max(w,h));
+      var cv=document.createElement("canvas"); cv.width=Math.max(1,Math.round(w*sc)); cv.height=Math.max(1,Math.round(h*sc));
+      cv.getContext("2d").drawImage(src,0,0,cv.width,cv.height);
+      resolve(cv.toDataURL("image/jpeg",quality));
+    }
+    function fail(){ reject(new Error("ছবিটা পড়া যায়নি ভাই — JPG বা PNG ছবি দিন")); }
+    if(window.createImageBitmap){
+      createImageBitmap(file).then(function(bm){ draw(bm,bm.width,bm.height); }).catch(function(){
+        var img=new Image(),url=URL.createObjectURL(file);
+        img.onload=function(){ URL.revokeObjectURL(url); draw(img,img.width,img.height); };
+        img.onerror=function(){ URL.revokeObjectURL(url); fail(); }; img.src=url;
+      });
+    }else{
+      var img2=new Image(),url2=URL.createObjectURL(file);
+      img2.onload=function(){ URL.revokeObjectURL(url2); draw(img2,img2.width,img2.height); };
+      img2.onerror=function(){ URL.revokeObjectURL(url2); fail(); }; img2.src=url2;
+    }
   });
 }
 function readFileB64(file){
   return new Promise(function(resolve,reject){
     var r=new FileReader();
     r.onload=function(){ resolve(String(r.result).split(",")[1]||""); };
-    r.onerror=reject; r.readAsDataURL(file);
+    r.onerror=function(){reject(new Error("ফাইলটা পড়া যায়নি ভাই"));}; r.readAsDataURL(file);
   });
 }
 /* ---------- identity ---------- */
@@ -1862,17 +1881,32 @@ function doBuy(id){
   });
 }
 var MAX_FILE_BYTES=10*1024*1024; /* ১০MB পর্যন্ত ফাইল আপলোড */
-function uploadFileChunked(id,file){
+function uploadFileChunked(id,file,onProgress){
   return readFileB64(file).then(function(b64){
-    var CH=600000, chunks=[];
+    var CH=200000, chunks=[];
     for(var i=0;i<b64.length;i+=CH) chunks.push(b64.slice(i,i+CH));
+    if(!chunks.length) chunks=[""];
+    function putRetry(cid,obj,tries){
+      return fsPut(C.files,cid,obj).catch(function(e){
+        if(tries>1) return new Promise(function(r){setTimeout(r,800);}).then(function(){return putRetry(cid,obj,tries-1);});
+        throw new Error("ফাইল আপলোড হয়নি ভাই — ইন্টারনেট চেক করে আবার সেভ করুন ("+errText(e)+")");
+      });
+    }
     var step=Promise.resolve();
     chunks.forEach(function(part,i){
-      step=step.then(function(){ return fsPut(C.files,id+"__c"+i,{part:part}); });
+      step=step.then(function(){
+        if(onProgress) onProgress(i+1,chunks.length);
+        return putRetry(id+"__c"+i,{part:part},3);
+      });
     });
     return step.then(function(){
-      return fsPut(C.files,id,{fileName:file.name,mime:file.type||"application/octet-stream",
-        size:file.size,chunks:chunks.length,chunked:true});
+      return putRetry(id,{fileName:file.name,mime:file.type||"application/octet-stream",
+        size:file.size,chunks:chunks.length,chunked:true},3);
+    }).then(function(){
+      /* যাচাই: শেষ টুকরোটা সার্ভারে পৌঁছেছে কিনা */
+      return fsGet(C.files,id+"__c"+(chunks.length-1)).then(function(last){
+        if(!last||last.part!==chunks[chunks.length-1]) throw new Error("ভিডিওটা পুরোপুরি পৌঁছায়নি ভাই — আবার সেভ করুন");
+      });
     });
   });
 }
@@ -2758,7 +2792,7 @@ function saveSellProduct(){
   toast("⏳ সেভ হচ্ছে...");
   fsPut(C.sellproducts,id,prod,Object.keys(prod))
     .then(function(){ S.adminPage="products"; S.tmpImage=""; reloadAll("✅ সেভ হয়েছে"); })
-    .catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+    .catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
 }
 function adminPayments(){
   var h='<h2 class="sec">💳 পেমেন্ট নম্বর ও লোগো</h2>'+
@@ -3327,24 +3361,25 @@ function adminSettings(){
   h+='<label class="fl">📢 নোটিশ (ইউজারদের প্রোফাইলের উপরে দেখাবে)</label><textarea id="set-notice" placeholder="যেমন: আজ নতুন প্রোডাক্ট এসেছে, সবাই দেখুন!">'+esc(st.notice||"")+"</textarea>"+
      '<label class="fl">📢 নোটিশ চালু / বন্ধ</label>'+
      '<label class="switch"><input type="checkbox" id="set-notice-on" '+(st.noticeOn===false?"":"checked")+'><span class="sl"></span></label>'+
-     '<label class="fl">🖼 নোটিশের কভার ফটো (গ্যালারি থেকে — ফটোর উপরে নোটিশের লেখা থাকবে)</label>'+
-     '<input id="set-notice-cover" type="file" accept="image/*">'+
-     (st.noticeCover?'<img class="shot" src="'+st.noticeCover+'">'+
-       '<label class="fl"><input type="checkbox" id="set-notice-cover-remove" style="width:auto"> কভার ফটো সরিয়ে ফেলুন</label>':"")+
-     '<div class="small" style="margin-top:5px">নোটিশ লিখে চালু রেখে নিচের 💾 সেটিংস সেভ করুন বাটনে ট্যাপ করলেই ইউজাররা মিনি অ্যাপে প্রোফাইলের উপরে নোটিশটা দেখতে পাবে। বন্ধ করলে বা লেখা খালি রাখলে নোটিশ দেখাবে না। যেকোনো সময় বদলাতে পারবেন।</div>';
-  var _covers=Array.isArray(st.covers)?st.covers.filter(function(x){return x;}):[];
-  h+='<label class="fl">🖼 হোম কভার ফটো — সর্বোচ্চ ৫টা (ইচ্ছা হলে, একটার পর একটা ঘুরে ঘুরে দেখাবে)</label>'+
-     '<div class="small">গ্যালারি থেকে একসাথে কয়েকটা ফটো বাছতে পারবেন। মোট <b>সর্বোচ্চ ৫টা</b> কভার থাকবে। ২টা বা বেশি দিলে হোম পেজে একটার পর একটা সুন্দর অ্যানিমেশনে বদলে বদলে দেখাবে। ফটো পরিষ্কার/ঝকঝকে দেখাবে। কভার না দিলে আগের একটা কভার ফটোই চলবে।</div>'+
-     (_covers.length?'<div class="coverthumbs">'+_covers.map(function(c,i){
-       return '<div class="coverthumb"><img src="'+esc(c)+'"><label><input type="checkbox" class="set-cover-remove" value="'+i+'" style="width:auto"> সরিয়ে ফেলুন</label></div>';
-     }).join("")+"</div>":"")+
-     '<input id="set-covers" type="file" accept="image/*" multiple>';
-  h+='<label class="fl">🎬 ডিপোজিট ভিডিও — কিভাবে ডিপোজিট/পেমেন্ট করবেন (ইউজারদের ডিপোজিট পেজের উপরে দেখাবে)</label>'+
+     '<div class="small" style="margin-top:5px">নোটিশ লিখে চালু রেখে নিচের 💾 সেটিংস সেভ করুন বাটনে ট্যাপ করলেই ইউজাররা হোম পেজে নোটিশটা দেখতে পাবে। বন্ধ করলে বা লেখা খালি রাখলে নোটিশ দেখাবে না।</div>';
+  var _slotCovers=Array.isArray(st.covers)?st.covers.filter(function(x){return x;}):[];
+  if(!_slotCovers.length&&st.noticeCover) _slotCovers=[st.noticeCover];
+  var _bnNum=["১","২","৩","৪","৫"];
+  h+='<label class="fl">🖼 হোম পেজের কভার ফটো — আলাদা আলাদা ৫টা সেকশন</label>'+
+     '<div class="small">প্রতিটা সেকশনে <b>একটা করে</b> কভার ফটো দিন। <b>৫টার মধ্যে ২টা বা ৩টা দিলেও চলবে</b> — যেগুলো দেবেন শুধু সেগুলোই হোম পেজে একটার পর একটা ঘুরে ঘুরে দেখাবে। কোনোটা খালি রাখলে ওইটা দেখাবে না। ফটো বদলাতে ওই সেকশনে নতুন ফটো দিন, সরাতে "সরিয়ে ফেলুন"-এ টিক দিন। তারপর নিচের 💾 সেটিংস সেভ করুন চাপুন।</div>';
+  for(var _ci=0;_ci<5;_ci++){
+    h+='<div class="coverslot"><div class="csh">🖼 কভার ফটো '+_bnNum[_ci]+' নম্বর</div>'+
+       (_slotCovers[_ci]?'<img src="'+esc(_slotCovers[_ci])+'">'+
+         '<label class="fl"><input type="checkbox" id="set-cover-remove-'+_ci+'" style="width:auto"> এই কভার ফটোটা সরিয়ে ফেলুন</label>'
+        :'<div class="csempty">এখন এই সেকশনে কোনো ফটো নেই — চাইলে নিচ থেকে ফটো দিন, না দিলে খালিই থাকবে।</div>')+
+       '<input id="set-cover-slot-'+_ci+'" type="file" accept="image/*"></div>';
+  }
+  h+='<div class="videocard"><label class="fl">🎬 ডিপোজিট ভিডিও — কিভাবে ডিপোজিট/পেমেন্ট করবেন (ইউজারদের ডিপোজিট পেজের উপরে দেখাবে)</label>'+
      '<div class="small">ভিডিওর <b>লিংক</b> দিন (YouTube বা সরাসরি ভিডিও লিংক), <b>অথবা</b> গ্যালারি থেকে ছোট ভিডিও ফাইল দিন (সর্বোচ্চ 10MB)। ভিডিও ইউজারদের কাছে <b>বন্ধ অবস্থায়</b> থাকবে — কার্ডে ট্যাপ করলেই চালু হবে, বড় স্ক্রিনেও দেখতে পারবে। নিজে নিজে চলবে না।</div>'+
      '<label class="fl">🔗 ভিডিও লিংক</label><input id="set-depvideo-url" type="url" placeholder="যেমন: https://www.youtube.com/watch?v=..." value="'+esc(st.depositVideoUrl||"")+'">'+
      '<label class="fl">🎥 অথবা ভিডিও ফাইল (গ্যালারি থেকে, সর্বোচ্চ 10MB)</label><input id="set-depvideo-file" type="file" accept="video/*">'+
      (st.depositVideoFile?'<div class="small" style="margin-top:5px">✅ এখন ভিডিও ফাইল দেওয়া আছে'+(st.depositVideoFileName?": <b>"+esc(st.depositVideoFileName)+"</b>":"")+'</div>'+
-       '<label class="fl"><input type="checkbox" id="set-depvideo-remove" style="width:auto"> ভিডিও ফাইলটা সরিয়ে ফেলুন</label>':"");
+       '<label class="fl"><input type="checkbox" id="set-depvideo-remove" style="width:auto"> ভিডিও ফাইলটা সরিয়ে ফেলুন</label>':"")+'</div>';
   h+='<label class="fl">👋 বটের /start ওয়েলকাম নোটিশ (ইউজার /start দিলেই বটে এই লেখা যাবে)</label><textarea id="set-welcome" placeholder="খালি রাখলে স্টকে থাকা প্রোডাক্টের নামসহ নিজে নিজে ওয়েলকাম যাবে">'+esc(st.welcomeText||"")+"</textarea>"+
      '<div class="small" style="margin-top:5px"><b>খালি রাখলে</b> স্বাগতম জানিয়ে স্টকে থাকা প্রোডাক্টের <b>শুধু নাম</b> নিজে নিজে লিখে যাবে (স্টক কতগুলো আছে তা লেখা হবে না)। নিজে লিখতে চাইলে এখানে লিখুন; লেখার ভিতরে <b>{name}</b> লিখলে দোকানের নাম আর <b>{products}</b> লিখলে স্টকের প্রোডাক্টের নামের তালিকা বসবে। লিখে নিচের 💾 সেটিংস সেভ করুন চাপুন।</div>';
   h+='<label class="fl">সাপোর্ট লিংক (টেলিগ্রাম)</label><input id="set-support" value="'+esc(st.supportLink||"")+'">';
@@ -3525,13 +3560,13 @@ document.addEventListener("click",function(ev){
       S.settings.autoDeposit=!!(st&&st.autoDeposit);
       render();
       toast(S.settings.autoDeposit?"🟢 অটো ডিপোজিট অন হয়েছে":"🔴 অটো ডিপোজিট অফ হয়েছে");
-    }).catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+    }).catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
   }
   else if(act==="savedepcontrols"){
     fsPut(C.settings,"main",{depositOn:document.getElementById("dep-on").checked,
       autoDeposit:!!S.settings.autoDeposit},["depositOn","autoDeposit"])
       .then(function(){ reloadAll("✅ ডিপোজিট সেটিংস সেভ হয়েছে"); })
-      .catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+      .catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
   }
   else if(act==="newproduct"){ S.editId=null; S.tmpImage=""; S.adminPage="product-edit"; render(); bindProductInputs(); }
   else if(act==="editproduct"){ S.editId=v; S.tmpImage=""; S.adminPage="product-edit"; render(); bindProductInputs(); }
@@ -3682,7 +3717,7 @@ document.addEventListener("click",function(ev){
     var mq=Math.max(1,parseInt(document.getElementById("sell-set-minqty").value,10)||1);
     fsPut(C.settings,"main",{sellMinQty:mq},["sellMinQty"])
       .then(function(){ reloadAll("✅ সেল সেটিংস সেভ হয়েছে"); })
-      .catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+      .catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
   }
   else if(act==="clearallsellstock"){
     if(!confirm("⚠️ সব সেল প্রোডাক্টের সব স্টক (শিট + ম্যানুয়াল সংখ্যা) মুছে যাবে। সত্যিই মুছবেন?")) return;
@@ -4012,7 +4047,7 @@ function saveProduct(){
   var step=file?uploadFileChunked(id,file):Promise.resolve();
   step.then(function(){ return fsPut(C.products,id,prod,Object.keys(prod)); })
     .then(function(){ S.adminPage="products"; S.tmpImage=""; reloadAll("✅ প্রোডাক্ট সেভ হয়েছে"); })
-    .catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+    .catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
 }
 function savePayment(id){
   var num=document.getElementById("pay-num-"+id).value.trim();
@@ -4024,40 +4059,43 @@ function savePayment(id){
   step.then(function(logo){
     return fsPut(C.payments,id,{number:num,enabled:state==="on",payState:state,closedText:closed,logo:logo},
       ["number","enabled","payState","closedText","logo"]);
-  }).then(function(){ reloadAll("✅ সেভ হয়েছে"); }).catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+  }).then(function(){ reloadAll("✅ সেভ হয়েছে"); }).catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
 }
 function saveSettings(){
   var logoInput=document.getElementById("set-logo");
-  var coverInput=document.getElementById("set-notice-cover");
-  var coverRemove=document.getElementById("set-notice-cover-remove");
-  var coversInput=document.getElementById("set-covers");
+
   var vidUrlEl=document.getElementById("set-depvideo-url");
   var vidFileEl=document.getElementById("set-depvideo-file");
   var vidRemove=document.getElementById("set-depvideo-remove");
   var vidFile=(vidFileEl&&vidFileEl.files[0])||null;
   if(vidFile&&vidFile.size>MAX_FILE_BYTES){ toast("🎬 ভিডিও ফাইলটা 10MB-এর বেশি বড় ভাই — ছোট ভিডিও দিন, অথবা ভিডিওর লিংক দিন"); return; }
+  if(vidFile&&!vidFile.size){ toast("🎬 ভিডিও ফাইলটা খালি ভাই — অন্য ভিডিও দিন, অথবা ভিডিওর লিংক দিন"); return; }
   var oldCovers=Array.isArray(S.settings.covers)?S.settings.covers.filter(function(x){return x;}):[];
-  var removeIdx={};
-  Array.prototype.forEach.call(document.querySelectorAll(".set-cover-remove:checked"),function(cb){ removeIdx[cb.value]=true; });
-  var keptCovers=oldCovers.filter(function(c,i){ return !removeIdx[String(i)]; });
-  var newCoverFiles=coversInput?Array.prototype.slice.call(coversInput.files||[]):[];
+  if(!oldCovers.length&&S.settings.noticeCover) oldCovers=[S.settings.noticeCover];
+  var slotFiles=[], slotRemove=[];
+  for(var _si=0;_si<5;_si++){
+    var _inp=document.getElementById("set-cover-slot-"+_si);
+    var _rm=document.getElementById("set-cover-remove-"+_si);
+    slotFiles.push((_inp&&_inp.files[0])||null);
+    slotRemove.push(!!(_rm&&_rm.checked));
+  }
+  if(vidFile) toast("🎬 ভিডিও আপলোড হচ্ছে ভাই, একটু অপেক্ষা করুন... পেজ বন্ধ করবেন না");
   var step=Promise.all([
     (logoInput&&logoInput.files[0])?compressImage(logoInput.files[0],400,0.8):Promise.resolve(S.settings.logo||""),
-    (coverInput&&coverInput.files[0])?compressImage(coverInput.files[0],1440,0.87):Promise.resolve(null),
-    newCoverFiles.reduce(function(chain,f){ return chain.then(function(acc){
-      return compressImage(f,1440,0.87).then(function(d){ acc.push(d); return acc; }); }); },Promise.resolve([])),
-    vidFile?uploadFileChunked("deposit-video",vidFile).then(function(){ return "deposit-video"; })
+    Promise.all(slotFiles.map(function(f){ return f?compressImage(f,1024,0.78):Promise.resolve(null); })),
+    vidFile?uploadFileChunked("deposit-video",vidFile,function(done,total){
+              if(done===total||done%5===0) toast("🎬 ভিডিও আপলোড হচ্ছে... "+Math.round(done*100/total)+"% — অপেক্ষা করুন ভাই");
+            }).then(function(){ return "deposit-video"; })
            :Promise.resolve(null)]);
   step.then(function(parts){
-    var logo=parts[0], singleNew=parts[1], addedCovers=parts[2], uploadedVid=parts[3];
-    var covers=keptCovers.concat(addedCovers);
-    if(singleNew) covers=[singleNew].concat(covers);
-    var coverTrimmed=covers.length>5;
-    covers=covers.slice(0,5);
-    var noticeCover;
-    if(covers.length) noticeCover=covers[0];
-    else if((coverRemove&&coverRemove.checked)||oldCovers.length) noticeCover="";
-    else noticeCover=S.settings.noticeCover||"";
+    var logo=parts[0], slotNew=parts[1], uploadedVid=parts[2];
+    var covers=[];
+    for(var _sj=0;_sj<5;_sj++){
+      var _val=slotNew[_sj]||(slotRemove[_sj]?"":(oldCovers[_sj]||""));
+      if(_val) covers.push(_val);
+    }
+    var coverTrimmed=false;
+    var noticeCover=""; /* কভার এখন covers তালিকাতেই থাকে, দ্বিগুণ সেভ নয় */
     var depositVideoFile=S.settings.depositVideoFile||"";
     var depositVideoFileName=S.settings.depositVideoFileName||"";
     if(vidRemove&&vidRemove.checked){ depositVideoFile=""; depositVideoFileName=""; }
@@ -4078,10 +4116,25 @@ function saveSettings(){
       autoRejectMinutes:Math.max(0,Number(document.getElementById("set-autoreject").value||0)),
       channelLink:document.getElementById("set-channel").value.trim(),
       adsEnabled:false, entryAd:false };
-    return fsPut(C.settings,"main",obj,Object.keys(obj)).then(function(){ return coverTrimmed; });
+    function putSettings(tries){
+      return fsPut(C.settings,"main",obj,Object.keys(obj)).then(function(){
+        return fsGet(C.settings,"main");
+      }).then(function(saved){
+        var ok=saved&&(saved.covers||[]).length===covers.length&&
+          (saved.depositVideoFile||"")===depositVideoFile&&
+          (saved.depositVideoUrl||"")===obj.depositVideoUrl&&saved.appName===obj.appName;
+        if(!ok) throw new Error("সেভ যাচাই হয়নি");
+        return coverTrimmed;
+      }).catch(function(e){
+        if(tries>1) return new Promise(function(r){setTimeout(r,900);}).then(function(){return putSettings(tries-1);});
+        throw new Error("সেটিংস সেভ হয়নি ভাই — ইন্টারনেট চেক করে আবার 💾 সেভ করুন চাপুন ("+errText(e)+")");
+      });
+    }
+    toast("💾 সেভ হচ্ছে ভাই, একটু অপেক্ষা করুন...");
+    return putSettings(3);
   }).then(function(coverTrimmed){
     reloadAll(coverTrimmed?"✅ সেটিংস সেভ হয়েছে (কভার সর্বোচ্চ ৫টা, তাই প্রথম ৫টাই রাখা হয়েছে)":"✅ সেটিংস সেভ হয়েছে");
-  }).catch(function(e){ toast("সেভ হয়নি: "+e.message); });
+  }).catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
 }
 
 /* ---------- init ---------- */
