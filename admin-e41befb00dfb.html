@@ -389,10 +389,10 @@ var C = { settings:"devstore_settings", cats:"devstore_categories", products:"de
   deposits:"devstore_deposits", orders:"devstore_orders", sms:"devstore_sms",
   messages:"devstore_messages", msgfiles:"devstore_msgfiles",
   sellcats:"devstore_sellcats", sellproducts:"devstore_sellproducts", sellstock:"devstore_sellstock",
-  apiapps:"devstore_apiapps", apirequests:"devstore_apirequests", apireveals:"devstore_apireveals" };
+  apiapps:"devstore_apiapps", apirequests:"devstore_apirequests", apireveals:"devstore_apireveals", licenses:"devstore_licenses" };
 var S = { settings:{}, cats:[], products:[], payments:[], users:[], deposits:[], orders:[],
   sellCats:[], sellProducts:[], sellCatFilter:"all", sellEditId:null, sellStockFor:null, sellStockPieces:null, stockSheetOpen:false, stockSheetFor:null, stockSheetRows:null, buyKind:"dev", sellQty:1, sellFmt:"sheet", sellNewMode:"auto",
-  me:null, apiApp:null, apiApps:[], apiOpen:false, apiHidden:false, apiAdminTab:"pending", apiRevealId:"", apiKeyPlain:"", apiKeyPlainFor:"", apiKeyLoading:false, apiKeyError:"", page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
+  me:null, apiApp:null, apiApps:[], licenses:[], licTab:"pending", apiOpen:false, apiHidden:false, apiAdminTab:"pending", apiRevealId:"", apiKeyPlain:"", apiKeyPlainFor:"", apiKeyLoading:false, apiKeyError:"", page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
 var DEFAULT_SETTINGS = { appName:"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞", logo:"", title:"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে",
   notice:"", noticeOn:true, noticeCover:"", covers:[], logoRef:"", coverRefs:[], depositVideoUrl:"", depositVideoFile:"", depositVideoFileName:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
   supportText:"যেকোনো সমস্যা বা প্রশ্ন থাকলে সরাসরি আমাদের টেলিগ্রামে মেসেজ করুন। ডিপোজিট বা কেনাকাটা নিয়ে সমস্যা হলে TrxID / অর্ডারের তথ্য দিয়ে জানাবেন।",
@@ -928,7 +928,8 @@ function loadAllFull(){
     fsGet("devstore_voice","intro").catch(function(){return null;}),
     fsList(C.sellcats).catch(function(){return [];}),
     fsList(C.sellproducts).catch(function(){return [];}),
-    IS_ADMIN?fsList(C.apiapps).catch(function(){return [];}):Promise.resolve([])
+    IS_ADMIN?fsList(C.apiapps).catch(function(){return [];}):Promise.resolve([]),
+    IS_ADMIN?fsList(C.licenses).catch(function(){return [];}):Promise.resolve([])
   ]).then(function(r){
     _vIntro=r[8]||null;
     S.settings=Object.assign({},DEFAULT_SETTINGS,r[0]||{}); normSettingsLinks();
@@ -940,7 +941,7 @@ function loadAllFull(){
     S.broadcasts=(r[7]||[]).sort(function(a,b){return String(b.createdAt).localeCompare(String(a.createdAt));});
     S.sellCats=(r[9]||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
     S.sellProducts=(r[10]||[]).sort(function(a,b){return (a.sort||0)-(b.sort||0);});
-    S.apiApps=r[11]||[];
+    S.apiApps=r[11]||[]; S.licenses=r[12]||[];
     document.title=S.settings.appName||"ডেভেলপার স্টোর";
     try{localStorage.removeItem("devstore_ads_cache");sessionStorage.removeItem("devstore_entry_ad_done");}catch(e){}
     try{localStorage.setItem("devstore_splash_name",S.settings.appName||"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞");localStorage.setItem("devstore_splash_title","ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে");
@@ -2641,6 +2642,7 @@ function renderAdmin(){
       ["payments","💳","পেমেন্ট নম্বর",0],
       ["settings","⚙️","অ্যাপ সেটিংস",0],
       ["apikeys","🔑","API Key — রিসেলার",(S.apiApps||[]).filter(function(a){return a.status==="pending";}).length],
+      ["licenses","🪪","SMS অ্যাপ লাইসেন্স",(S.licenses||[]).filter(function(l){return l.status==="pending";}).length],
       ["backup","🛡️","ব্যাকআপ ও নিরাপত্তা",0]];
     h+='<div class="adminmenu">'+items.map(function(it){
       return '<button data-act="adminpage" data-v="'+it[0]+'"><span class="ic">'+it[1]+"</span>"+it[2]+
@@ -2665,6 +2667,7 @@ function renderAdmin(){
   if(p==="settings") return back+adminSettings();
   if(p==="backup") return back+adminBackup();
   if(p==="apikeys") return back+adminApiKeys();
+  if(p==="licenses") return back+adminLicenses();
   if(p==="sell-edit") return '<button class="backbtn" data-act="adminpage" data-v="products">⬅️ সব প্রোডাক্ট ও ক্যাটাগরি</button>'+adminSellEdit();
   if(p==="sell-stock") return '<button class="backbtn" data-act="adminpage" data-v="products">⬅️ সব প্রোডাক্ট ও ক্যাটাগরি</button>'+adminSellStock();
   return back;
@@ -4199,6 +4202,116 @@ function apiAdminAction(act,id){
     reloadAll("✅ হয়ে গেছে ভাই");
   }).catch(function(e){ toast("হয়নি: "+e.message); });
 }
+
+/* ---------- SMS app license control ---------- */
+function licDaysLeft(l){ if(!l||!l.expiresAt) return "আনলিমিটেড"; var d=Math.ceil((l.expiresAt-Date.now())/86400000);
+  return d>0?("আরো "+d+" দিন"):"মেয়াদ শেষ"; }
+function licStatusBadge(l){
+  if(l.status==="approved"&&(!l.expiresAt||l.expiresAt>Date.now())) return '<span class="badge b-ok">✅ চালু • '+licDaysLeft(l)+'</span>';
+  if(l.status==="approved") return '<span class="badge b-rej">⌛ মেয়াদ শেষ</span>';
+  if(l.status==="rejected") return '<span class="badge b-rej">❌ রিজেক্ট</span>';
+  if(l.status==="revoked") return '<span class="badge b-rej">🚫 বন্ধ (revoke)</span>';
+  return '<span class="badge">⏳ পেন্ডিং</span>'; }
+function licCard(l){
+  var h='<div class="mini" data-liccard="'+esc(l.id)+'"><div class="tt">🪪 '+esc(l.id)+' '+licStatusBadge(l)+'</div>'+
+    '<div class="small">📱 '+esc(l.model||"ডিভাইস জানা নেই")+
+    (l.createdAt?' • আবেদন: '+fmtDate(new Date(l.createdAt).toISOString()):'')+
+    (l.expiresAt?' • মেয়াদ শেষ: '+fmtDate(new Date(l.expiresAt).toISOString()):'')+'</div>'+
+    '<div class="rowbtns"><button class="btn btn-green" data-act="licapprove" data-v="'+esc(l.id)+'">✅ অ্যাপ্রুভ (দিন অনুযায়ী)</button>'+
+    '<button class="btn btn-main" data-act="licunlimited" data-v="'+esc(l.id)+'">♾️ আনলিমিটেড</button></div>'+
+    '<div class="rowbtns"><button class="btn btn-ghost" data-act="licextend" data-v="'+esc(l.id)+'">➕ মেয়াদ বাড়ান</button>'+
+    '<button class="btn btn-ghost" data-act="licreduce" data-v="'+esc(l.id)+'">➖ মেয়াদ কমান</button></div>'+
+    '<div class="rowbtns"><button class="btn btn-red" data-act="licreject" data-v="'+esc(l.id)+'">❌ রিজেক্ট</button>'+
+    '<button class="btn btn-red" data-act="licrevoke" data-v="'+esc(l.id)+'">🚫 বন্ধ করুন</button></div>';
+  return h+'</div>'; }
+function adminLicenses(){
+  var all=(S.licenses||[]).filter(function(l){return l.id!=="_signing";})
+    .sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
+  var pend=all.filter(function(l){return l.status==="pending";});
+  var appr=all.filter(function(l){return l.status==="approved";});
+  var other=all.filter(function(l){return l.status!=="pending"&&l.status!=="approved";});
+  var tab=S.licTab==="approved"?"approved":(S.licTab==="other"?"other":"pending");
+  var h='<h2 class="sec">🪪 SMS অ্যাপ লাইসেন্স কন্ট্রোল</h2>'+
+   '<div class="notice">ক্রেতা অ্যাপ ইনস্টল করে লাইসেন্স কিটা সাপোর্টে পাঠাবে। কিটা এখানে বসিয়ে বা নিচের কার্ড থেকে অ্যাপ্রুভ করুন — অ্যাপ নিজে নিজে খুলে যাবে। মেয়াদ শেষ/বন্ধ করলে অ্যাপ আবার লক হয়ে যাবে।</div>'+
+   '<label class="fl">🪪 লাইসেন্স কি (ক্রেতার পাঠানো)</label>'+
+   '<input id="lic-key-input" type="text" placeholder="MN-XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase">'+
+   '<label class="fl">📅 কত দিনের পারমিশন?</label>'+
+   '<input id="lic-days-input" type="number" inputmode="numeric" value="30" min="1">'+
+   '<div class="rowbtns"><button class="btn btn-green" data-act="licapproveinput">✅ এই কিতে অ্যাপ্রুভ</button>'+
+   '<button class="btn btn-main" data-act="licunlimitedinput">♾️ আনলিমিটেড দিন</button></div>'+
+   '<div class="stats"><div class="stat"><div class="v">'+pend.length+'</div><div class="l">⏳ পেন্ডিং</div></div>'+
+   '<div class="stat"><div class="v">'+appr.length+'</div><div class="l">✅ অ্যাপ্রুভ করা</div></div></div>'+
+   '<div class="rowbtns"><button class="btn '+(tab==="pending"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="pending">⏳ পেন্ডিং ('+pend.length+')</button>'+
+   '<button class="btn '+(tab==="approved"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="approved">✅ অ্যাপ্রুভ করা ('+appr.length+')</button>'+
+   '<button class="btn '+(tab==="other"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="other">❌ রিজেক্ট/বন্ধ ('+other.length+')</button></div>'+
+   '<input id="lic-search" type="search" placeholder="🔎 লাইসেন্স কি / ফোনের নাম দিয়ে সার্চ" oninput="filterLicenses(this.value)" style="margin:6px 0">'+
+   '<div id="lic-list">';
+  var list=tab==="pending"?pend:(tab==="approved"?appr:other);
+  if(!list.length) h+='<div class="empty">এখানে এখন কিছু নেই ভাই।</div>';
+  else h+=list.map(licCard).join("");
+  return h+'</div>'; }
+function filterLicenses(q){ q=String(q||"").toLowerCase();
+  document.querySelectorAll("[data-liccard]").forEach(function(el){
+    el.style.display=el.textContent.toLowerCase().indexOf(q)>=0?"":"none"; }); }
+function licCanonical(key,status,expiresAt,issuedAt,nonce){
+  return "MNLIC1|"+key+"|"+status+"|"+expiresAt+"|"+issuedAt+"|"+nonce; }
+function licSigningKey(){
+  var sk=stockKeyBytes();
+  if(!sk) return Promise.reject(new Error("অ্যাডমিন লিংকের গোপন চাবিটা এই ব্রাউজারে নেই ভাই — চাবিসহ অ্যাডমিন লিংক থেকে খুলুন"));
+  return fsGet(C.licenses,"_signing").then(function(doc){
+    if(!doc||!doc.enc) throw new Error("লাইসেন্স সাইনিং সেটআপ পাওয়া যায়নি");
+    var inp=new Uint8Array(sk.length+18); inp.set(sk,0);
+    inp.set(new TextEncoder().encode("license-signing-v1"),sk.length);
+    return crypto.subtle.digest("SHA-256",inp).then(function(h){
+      return crypto.subtle.importKey("raw",h,{name:"AES-GCM"},false,["decrypt"]);
+    }).then(function(k){
+      return crypto.subtle.decrypt({name:"AES-GCM",iv:b64dec(doc.iv)},k,b64dec(doc.enc));
+    }).then(function(priv){
+      return crypto.subtle.importKey("pkcs8",priv,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+    }); }); }
+function licSignAndSave(key,fields){
+  return licSigningKey().then(function(pk){
+    var msg=licCanonical(key,fields.status,fields.expiresAt||0,fields.issuedAt,fields.nonce);
+    return crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pk,new TextEncoder().encode(msg));
+  }).then(function(sig){
+    fields.sig=b64enc(sig);
+    return fsPut(C.licenses,key,fields,Object.keys(fields));
+  }); }
+function licSet(key,mode){
+  key=String(key||"").trim().toUpperCase();
+  if(!/^MN-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(key)){
+    toast("লাইসেন্স কিটা ঠিকমতো বসান ভাই (MN-XXXX-XXXX-XXXX-XXXX)"); return; }
+  var daysEl=document.getElementById("lic-days-input");
+  var days=Math.max(1,parseInt(daysEl&&daysEl.value,10)||30);
+  var cur=(S.licenses||[]).filter(function(l){return l.id===key;})[0]||{};
+  var now=Date.now(), exp=0, status="approved";
+  if(mode==="approve") exp=now+days*86400000;
+  else if(mode==="unlimited") exp=0;
+  else if(mode==="extend"){ if(!cur.expiresAt){ toast("এটা আনলিমিটেড ভাই, বাড়ানোর দরকার নেই"); return; }
+    exp=Math.max(now,cur.expiresAt)+days*86400000; }
+  else if(mode==="reduce"){ if(!cur.expiresAt){ exp=now+days*86400000; }
+    else exp=Math.max(now,cur.expiresAt-days*86400000); }
+  else if(mode==="reject") status="rejected";
+  else if(mode==="revoke") status="revoked";
+  var conf={approve:key+" — "+days+" দিনের জন্য অ্যাপ্রুভ করবেন?",
+    unlimited:key+" — আনলিমিটেড পারমিশন দেবেন?",
+    extend:key+" — মেয়াদ আরো "+days+" দিন বাড়াবেন?",
+    reduce:key+" — মেয়াদ "+days+" দিন কমাবেন?",
+    reject:key+" — রিজেক্ট করবেন? অ্যাপ লক থাকবে।",
+    revoke:key+" — লাইসেন্স বন্ধ করবেন? অ্যাপ আবার লক হয়ে যাবে।"}[mode];
+  if(!confirm(conf)) return;
+  var fields={deviceKey:key,status:status,expiresAt:status==="approved"?exp:0,
+    issuedAt:now,nonce:Math.random().toString(36).slice(2)+now.toString(36),
+    updatedAt:now};
+  if(!cur.createdAt) fields.createdAt=now;
+  var done=function(){ S.licTab=status==="approved"?"approved":"other";
+    reloadAll(status==="approved"?"✅ লাইসেন্স চালু হয়েছে ভাই — ক্রেতার অ্যাপ নিজে খুলবে":"✅ হয়ে গেছে ভাই"); };
+  if(status==="approved") licSignAndSave(key,fields).then(done)
+    .catch(function(e){ toast("হয়নি: "+e.message); });
+  else { fields.sig=""; fsPut(C.licenses,key,fields,Object.keys(fields)).then(done)
+    .catch(function(e){ toast("হয়নি: "+e.message); }); }
+}
+
 /* ---------- actions ---------- */
 function reloadAll(msg){
   if(IS_ADMIN&&msg&&/সেভ|যোগ হয়েছে|তৈরি হয়েছে|আপডেট হয়েছে/.test(msg)) requestBackup();
@@ -4344,6 +4457,15 @@ document.addEventListener("click",function(ev){
   else if(act==="histfile"){ var fu=histUser(); if(fu) downloadUserHistoryFile(fu); }
   else if(act==="senddirect"){ queueMessage("direct",v); }
   else if(act==="sendbroadcast"){ queueMessage("broadcast",""); }
+  else if(act==="lictab"){ S.licTab=v; render(); }
+  else if(act==="licapprove"){ licSet(v,"approve"); }
+  else if(act==="licunlimited"){ licSet(v,"unlimited"); }
+  else if(act==="licextend"){ licSet(v,"extend"); }
+  else if(act==="licreduce"){ licSet(v,"reduce"); }
+  else if(act==="licreject"){ licSet(v,"reject"); }
+  else if(act==="licrevoke"){ licSet(v,"revoke"); }
+  else if(act==="licapproveinput"){ licSet((document.getElementById("lic-key-input")||{}).value,"approve"); }
+  else if(act==="licunlimitedinput"){ licSet((document.getElementById("lic-key-input")||{}).value,"unlimited"); }
   else if(act==="reload"){ reloadAll("✅ রিফ্রেশ হয়েছে"); }
   else if(act==="depapprove"||act==="depreject"){ decideDeposit(v,act==="depapprove"); }
   else if(act==="backupnow"){
