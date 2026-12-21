@@ -4224,7 +4224,7 @@ function licCard(l){
     '<div class="rowbtns"><button class="btn btn-ghost" data-act="licextend" data-v="'+esc(l.id)+'">➕ মেয়াদ বাড়ান</button>'+
     '<button class="btn btn-ghost" data-act="licreduce" data-v="'+esc(l.id)+'">➖ মেয়াদ কমান</button></div>'+
     '<div class="rowbtns"><button class="btn btn-main" data-act="licreset" data-v="'+esc(l.id)+'">🔄 রিসেট (আজ থেকে নতুন মেয়াদ)</button></div>'+
-    (l.changeRequest?'<div class="rowbtns"><button class="btn btn-green" data-act="licapprovechange" data-v="'+esc(l.id)+'">✅ নতুন অ্যাপ/বট অনুমোদন</button>'+
+    (l.changeRequest?'<div class="rowbtns"><button class="btn btn-green" data-act="licapprovechange" data-v="'+esc(l.id)+'">✅ নতুন অ্যাপ/বটের তথ্য ঠিক আছে</button>'+
     '<button class="btn btn-ghost" data-act="licrejectchange" data-v="'+esc(l.id)+'">❌ বদল বাতিল</button></div>':'')+
     '<div class="rowbtns"><button class="btn btn-red" data-act="licreject" data-v="'+esc(l.id)+'">❌ রিজেক্ট</button>'+
     '<button class="btn btn-red" data-act="licrevoke" data-v="'+esc(l.id)+'">🚫 বন্ধ করুন</button></div>';
@@ -4238,7 +4238,7 @@ function licAppHash(appName,bot,link,num){
 function licIdentityHtml(l){
   var h="";
   if(l.appName||l.botUsername||l.miniAppLink||l.payNumber||l.buyerTg){
-    h+='<div class="small">🪪 পারমিশন আবেদন — কোন অ্যাপের জন্য:</div>'+
+    h+='<div class="small">🪪 লাইসেন্স আবেদন — কোন অ্যাপ/বটের জন্য (তথ্য):</div>'+
       (l.appName?'<div class="small">📱 মিনি অ্যাপ: <b>'+esc(l.appName)+'</b></div>':"")+
       (l.botUsername?'<div class="small">🤖 বট: <a href="https://t.me/'+esc(licNormBot(l.botUsername))+'" target="_blank">@'+esc(licNormBot(l.botUsername))+'</a></div>':"")+
       (l.miniAppLink?'<div class="small">🔗 লিংক: '+esc(l.miniAppLink)+'</div>':"")+
@@ -4258,7 +4258,7 @@ function adminLicenses(){
   var other=all.filter(function(l){return l.status!=="pending"&&l.status!=="approved";});
   var tab=S.licTab==="approved"?"approved":(S.licTab==="other"?"other":"pending");
   var h='<h2 class="sec">🪪 SMS অ্যাপ লাইসেন্স কন্ট্রোল</h2>'+
-   '<div class="notice">ক্রেতা অ্যাপ থেকে তার মিনি অ্যাপ/বটের তথ্য দিয়ে পারমিশনের আবেদন করবে আর লাইসেন্স কিটা সাপোর্টে পাঠাবে। কার্ডে কোন অ্যাপ/বটের জন্য আবেদন তা দেখে অ্যাপ্রুভ করুন — লাইসেন্স ওই অ্যাপ/বটের সঙ্গেই বাঁধা থাকবে, অ্যাপ + ডকুমেন্ট/API নিজে নিজে আনলক হবে। অন্য অ্যাপে নিতে চাইলে বদলের আবেদন আসবে, অনুমোদন দিলে বদলাবে। মেয়াদ শেষ/বন্ধ করলে অ্যাপ আবার লক হয়ে যাবে।</div>'+
+   '<div class="notice">ক্রেতা অ্যাপ থেকে তার মিনি অ্যাপ/বটের তথ্য দিয়ে পারমিশনের আবেদন করবে আর লাইসেন্স কিটা সাপোর্টে পাঠাবে। কার্ডে কোন অ্যাপ/বটের জন্য আবেদন তা দেখে লাইসেন্স অ্যাপ্রুভ করুন — লাইসেন্স অনুমোদন পেলেই অ্যাপ + ডকুমেন্ট + API অটোমেটিক আনলক হবে, আলাদা API অনুমোদন লাগবে না। ক্রেতা লাইসেন্স কি + ডকুমেন্ট ডেভেলপারকে দেবে, ডেভেলপার লাইসেন্স কি অ্যাড/কানেক্ট করে যেকোনো অ্যাপ/বট/ওয়েবসাইট/মিনি অ্যাপে চালু করবে, তারপর SMS অ্যাপে বট টোকেন + গ্রুপ/চ্যানেল আইডি বসাবে। মেয়াদ শেষ/বন্ধ করলে অ্যাপ আবার লক হয়ে যাবে।</div>'+
    '<label class="fl">🪪 লাইসেন্স কি (ক্রেতার পাঠানো)</label>'+
    '<input id="lic-key-input" type="text" placeholder="MN-XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase">'+
    '<label class="fl">📅 কত দিনের পারমিশন?</label>'+
@@ -4331,7 +4331,7 @@ function licSet(key,mode){
         .catch(function(e){ toast("হয়নি: "+e.message); });
       return;
     }
-    if(!confirm(key+" — নতুন অ্যাপ/বট ("+(cur.changeRequest.appName||"")+" / @"+licNormBot(cur.changeRequest.botUsername)+") অনুমোদন করবেন? লাইসেন্স নতুনটার সঙ্গে বাঁধা হবে।")) return;
+    if(!confirm(key+" — নতুন অ্যাপ/বট ("+(cur.changeRequest.appName||"")+" / @"+licNormBot(cur.changeRequest.botUsername)+") তথ্য হিসেবে সেভ করবেন? লাইসেন্স কি একই থাকবে, ওই কি দিয়েই নতুন অ্যাপে কানেক্ট হবে।")) return;
     var cf={deviceKey:key,status:"approved",expiresAt:cur.expiresAt||0,issuedAt:now,
       nonce:Math.random().toString(36).slice(2)+now.toString(36),updatedAt:now,
       appName:cur.changeRequest.appName||"",botUsername:licNormBot(cur.changeRequest.botUsername),
