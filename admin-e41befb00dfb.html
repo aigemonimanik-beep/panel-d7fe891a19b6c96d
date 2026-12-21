@@ -4193,7 +4193,7 @@ function apiAdminAction(act,id){
   var conf={apireject:"রিজেক্ট করবেন? API অর্ডার বন্ধ থাকবে, চাইলে পরে আবার কনফার্ম করতে পারবেন।",
     apisuspend:"API key সাময়িক বন্ধ করবেন? অর্ডার বন্ধ থাকবে।",
     apirevoke:"key পুরোপুরি বাতিল করবেন? এটা আর চলবে না।"}[act];
-  if(!confirm(conf)) return;
+  if(!skipConfirm&&!confirm(conf)) return;
   var fields={updatedAt:now,apiNotifyPending:true,apiAdminNotifyPending:true,keyNotifyReason:act.replace("api","")};
   if(act==="apireject") fields.status="rejected";
   if(act==="apisuspend") fields.status="suspended";
@@ -4214,23 +4214,26 @@ function licStatusBadge(l){
   if(l.status==="revoked") return '<span class="badge b-rej">🚫 বন্ধ (revoke)</span>';
   return '<span class="badge">⏳ পেন্ডিং</span>'; }
 function licCard(l){
-  var h='<div class="mini" data-liccard="'+esc(l.id)+'"><div class="tt">🪪 '+esc(l.id)+' '+licStatusBadge(l)+'</div>'+
+  var id=esc(l.id);
+  var h='<div class="mini" data-liccard="'+id+'"><div class="tt">🪪 '+id+' '+licStatusBadge(l)+'</div>'+
     '<div class="small">📱 '+esc(l.model||"ডিভাইস জানা নেই")+
     (l.createdAt?' • আবেদন: '+fmtDate(new Date(l.createdAt).toISOString()):'')+
     (l.expiresAt?' • মেয়াদ শেষ: '+fmtDate(new Date(l.expiresAt).toISOString()):'')+'</div>'+
     licIdentityHtml(l)+
-    '<label class="fl">📅 দিন বসান (০ = এখনই মেয়াদ শেষ/লক)</label>'+
-    '<input id="lic-days-'+esc(l.id)+'" type="number" inputmode="numeric" value="30" min="0" step="1">'+
-    '<div class="rowbtns"><button class="btn btn-green" data-act="licapprove" data-v="'+esc(l.id)+'">✅ অ্যাপ্রুভ / আজ থেকে এই দিন সেট</button>'+
-    '<button class="btn btn-main" data-act="licunlimited" data-v="'+esc(l.id)+'">♾️ আনলিমিটেড</button></div>'+
-    '<div class="rowbtns"><button class="btn btn-ghost" data-act="licextend" data-v="'+esc(l.id)+'">➕ মেয়াদ বাড়ান</button>'+
-    '<button class="btn btn-ghost" data-act="licreduce" data-v="'+esc(l.id)+'">➖ মেয়াদ কমান</button></div>'+
-    '<div class="rowbtns"><button class="btn btn-main" data-act="licreset" data-v="'+esc(l.id)+'">🔄 রিসেট (আজ থেকে নতুন মেয়াদ)</button>'+
-    '<button class="btn btn-red" data-act="liczero" data-v="'+esc(l.id)+'">⛔ ০ দিন — এখনই শেষ/লক</button></div>'+
-    (l.changeRequest?'<div class="rowbtns"><button class="btn btn-green" data-act="licapprovechange" data-v="'+esc(l.id)+'">✅ নতুন অ্যাপ/বটের তথ্য ঠিক আছে</button>'+
-    '<button class="btn btn-ghost" data-act="licrejectchange" data-v="'+esc(l.id)+'">❌ বদল বাতিল</button></div>':'')+
-    '<div class="rowbtns"><button class="btn btn-red" data-act="licreject" data-v="'+esc(l.id)+'">❌ রিজেক্ট</button>'+
-    '<button class="btn btn-red" data-act="licrevoke" data-v="'+esc(l.id)+'">🚫 বন্ধ করুন</button></div>';
+    '<div class="rowbtns"><button class="btn btn-green" data-act="licq30" data-v="'+id+'">✅ ৩০ দিন অ্যাপ্রুভ</button>'+
+    '<button class="btn btn-main" data-act="licunlimited" data-v="'+id+'">♾️ আনলিমিটেড</button></div>'+
+    '<div class="rowbtns"><button class="btn btn-ghost" data-act="licplus7" data-v="'+id+'">➕ ৭ দিন</button>'+
+    '<button class="btn btn-ghost" data-act="licplus30" data-v="'+id+'">➕ ৩০ দিন</button>'+
+    '<button class="btn btn-ghost" data-act="licminus7" data-v="'+id+'">➖ ৭ দিন</button>'+
+    '<button class="btn btn-ghost" data-act="licminus30" data-v="'+id+'">➖ ৩০ দিন</button></div>'+
+    '<label class="fl">📅 নিজের মতো দিন (০ = এখনই লক)</label>'+
+    '<input id="lic-days-'+id+'" type="number" inputmode="numeric" value="30" min="0" step="1">'+
+    '<div class="rowbtns"><button class="btn btn-green" data-act="licapprove" data-v="'+id+'">✅ এই দিন সেট</button>'+
+    '<button class="btn btn-ghost" data-act="licextend" data-v="'+id+'">➕ বাড়ান</button>'+
+    '<button class="btn btn-ghost" data-act="licreduce" data-v="'+id+'">➖ কমান</button></div>'+
+    '<div class="rowbtns"><button class="btn btn-red" data-act="liczero" data-v="'+id+'">⛔ ০ দিন — এখনই লক</button>'+
+    '<button class="btn btn-red" data-act="licreject" data-v="'+id+'">❌ রিজেক্ট</button>'+
+    '<button class="btn btn-red" data-act="licrevoke" data-v="'+id+'">🚫 বন্ধ</button></div>';
   return h+'</div>'; }
 function licNormBot(v){ return String(v||"").trim().toLowerCase().replace("https://t.me/","").replace("http://t.me/","").replace("t.me/","").replace("@","").split("/")[0].split("?")[0]; }
 function licAppHash(appName,bot,link,num){
@@ -4239,20 +4242,9 @@ function licAppHash(appName,bot,link,num){
   return crypto.subtle.digest("SHA-256",new TextEncoder().encode(msg)).then(function(h){
     return Array.from(new Uint8Array(h)).map(function(b){return b.toString(16).padStart(2,"0");}).join(""); }); }
 function licIdentityHtml(l){
-  var h="";
-  if(l.appName||l.botUsername||l.miniAppLink||l.payNumber||l.buyerTg){
-    h+='<div class="small">🪪 লাইসেন্স আবেদন — কোন অ্যাপ/বটের জন্য (তথ্য):</div>'+
-      (l.appName?'<div class="small">📱 মিনি অ্যাপ: <b>'+esc(l.appName)+'</b></div>':"")+
-      (l.botUsername?'<div class="small">🤖 বট: <a href="https://t.me/'+esc(licNormBot(l.botUsername))+'" target="_blank">@'+esc(licNormBot(l.botUsername))+'</a></div>':"")+
-      (l.miniAppLink?'<div class="small">🔗 লিংক: '+esc(l.miniAppLink)+'</div>':"")+
-      (l.payNumber?'<div class="small">💳 বিকাশ/নগদ: '+esc(l.payNumber)+'</div>':"")+
-      (l.buyerTg?'<div class="small">✈️ ক্রেতা: <a href="https://t.me/'+esc(licNormBot(l.buyerTg))+'" target="_blank">@'+esc(licNormBot(l.buyerTg))+'</a></div>':"");
-  } else h+='<div class="small">⚠️ অ্যাপ/বটের তথ্য এখনো দেয়নি (পুরনো আবেদন)</div>';
-  var c=l.changeRequest;
-  if(c) h+='<div class="small" style="color:#b45309">🔁 বদলের আবেদন: 📱 '+esc(c.appName||"")+
-    ' • 🤖 @'+esc(licNormBot(c.botUsername))+(c.miniAppLink?' • 🔗 '+esc(c.miniAppLink):"")+
-    (c.payNumber?' • 💳 '+esc(c.payNumber):"")+'</div>';
-  return h; }
+  if(l.buyerTg) return '<div class="small">✈️ ক্রেতা: <a href="https://t.me/'+
+    esc(licNormBot(l.buyerTg))+'" target="_blank">@'+esc(licNormBot(l.buyerTg))+'</a></div>';
+  return ''; }
 function adminLicenses(){
   var all=(S.licenses||[]).filter(function(l){return l.id!=="_signing";})
     .sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0);});
@@ -4261,19 +4253,19 @@ function adminLicenses(){
   var other=all.filter(function(l){return l.status!=="pending"&&l.status!=="approved";});
   var tab=S.licTab==="approved"?"approved":(S.licTab==="other"?"other":"pending");
   var h='<h2 class="sec">🪪 SMS অ্যাপ লাইসেন্স কন্ট্রোল</h2>'+
-   '<div class="notice">ক্রেতা অ্যাপ থেকে তার মিনি অ্যাপ/বটের তথ্য দিয়ে পারমিশনের আবেদন করবে আর লাইসেন্স কিটা সাপোর্টে পাঠাবে। কার্ডে কোন অ্যাপ/বটের জন্য আবেদন তা দেখে লাইসেন্স অ্যাপ্রুভ করুন — লাইসেন্স অনুমোদন পেলেই অ্যাপ + ডকুমেন্ট + API অটোমেটিক আনলক হবে, আলাদা API অনুমোদন লাগবে না। ক্রেতা লাইসেন্স কি + ডকুমেন্ট ডেভেলপারকে দেবে, ডেভেলপার লাইসেন্স কি অ্যাড/কানেক্ট করে যেকোনো অ্যাপ/বট/ওয়েবসাইট/মিনি অ্যাপে চালু করবে, তারপর SMS অ্যাপে বট টোকেন + গ্রুপ/চ্যানেল আইডি বসাবে। মেয়াদ শেষ/বন্ধ করলে অ্যাপ আবার লক হয়ে যাবে।</div>'+
+   '<div class="notice">ক্রেতা লাইসেন্স কি কপি করে টেলিগ্রামে পাঠাবে। কি বসিয়ে বা কার্ডে <b>এক ট্যাপেই অ্যাপ্রুভ</b> করুন — অ্যাপ্রুভ হলেই ক্রেতার অ্যাপ নিজে নিজে চালু হবে। ➕/➖ বাটনে মেয়াদ বাড়ানো-কমানোও এক ট্যাপে হবে।</div>'+
    '<label class="fl">🪪 লাইসেন্স কি (ক্রেতার পাঠানো)</label>'+
    '<input id="lic-key-input" type="text" placeholder="MN-XXXX-XXXX-XXXX-XXXX" style="text-transform:uppercase">'+
-   '<label class="fl">📅 কত দিনের পারমিশন? (০ দিলে এখনই মেয়াদ শেষ — অ্যাপ লক, সেটআপ থাকবে; আবার দিন দিয়ে অ্যাপ্রুভ করলেই খুলবে)</label>'+
+   '<label class="fl">📅 নিজের মতো দিন (০ = এখনই লক, সেটআপ থাকবে)</label>'+
    '<input id="lic-days-input" type="number" inputmode="numeric" value="30" min="0" step="1">'+
-   '<div class="rowbtns"><button class="btn btn-green" data-act="licapproveinput">✅ এই কিতে অ্যাপ্রুভ</button>'+
+   '<div class="rowbtns"><button class="btn btn-green" data-act="licq30input">✅ ৩০ দিন অ্যাপ্রুভ</button>'+
    '<button class="btn btn-main" data-act="licunlimitedinput">♾️ আনলিমিটেড দিন</button></div>'+
    '<div class="stats"><div class="stat"><div class="v">'+pend.length+'</div><div class="l">⏳ পেন্ডিং</div></div>'+
    '<div class="stat"><div class="v">'+appr.length+'</div><div class="l">✅ অ্যাপ্রুভ করা</div></div></div>'+
    '<div class="rowbtns"><button class="btn '+(tab==="pending"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="pending">⏳ পেন্ডিং ('+pend.length+')</button>'+
    '<button class="btn '+(tab==="approved"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="approved">✅ অ্যাপ্রুভ করা ('+appr.length+')</button>'+
    '<button class="btn '+(tab==="other"?"btn-main":"btn-ghost")+'" data-act="lictab" data-v="other">❌ রিজেক্ট/বন্ধ ('+other.length+')</button></div>'+
-   '<input id="lic-search" type="search" placeholder="🔎 লাইসেন্স কি / অ্যাপের নাম / বট / নম্বর দিয়ে সার্চ" oninput="filterLicenses(this.value)" style="margin:6px 0">'+
+   '<input id="lic-search" type="search" placeholder="🔎 লাইসেন্স কি দিয়ে সার্চ" oninput="filterLicenses(this.value)" style="margin:6px 0">'+
    '<div id="lic-list">';
   var list=tab==="pending"?pend:(tab==="approved"?appr:other);
   if(!list.length) h+='<div class="empty">এখানে এখন কিছু নেই ভাই।</div>';
@@ -4309,12 +4301,12 @@ function licSignAndSave(key,fields){
     fields.sig=b64enc(sig);
     return fsPut(C.licenses,key,fields,Object.keys(fields));
   }); }); }
-function licSet(key,mode){
+function licSet(key,mode,daysOverride,skipConfirm){
   key=String(key||"").trim().toUpperCase();
   if(!/^MN-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/.test(key)){
     toast("লাইসেন্স কিটা ঠিকমতো বসান ভাই (MN-XXXX-XXXX-XXXX-XXXX)"); return; }
   var daysEl=document.getElementById("lic-days-"+key)||document.getElementById("lic-days-input");
-  var daysRaw=daysEl?String(daysEl.value).trim():"";
+  var daysRaw=daysOverride!=null?String(daysOverride):(daysEl?String(daysEl.value).trim():"");
   var days=parseInt(daysRaw,10);
   if(mode==="zero") days=0;
   if(mode!=="zero"&&(daysRaw===""||isNaN(days)||days<0)){ toast("দিনের ঘরে ০ বা তার বেশি সংখ্যা বসান ভাই (০ = এখনই মেয়াদ শেষ)"); return; }
@@ -4517,7 +4509,7 @@ document.addEventListener("click",function(ev){
   else if(act==="sendbroadcast"){ queueMessage("broadcast",""); }
   else if(act==="lictab"){ S.licTab=v; render(); }
   else if(act==="licapprove"){ licSet(v,"approve"); }
-  else if(act==="licunlimited"){ licSet(v,"unlimited"); }
+  else if(act==="licunlimited"){ licSet(v,"unlimited",0,true); }
   else if(act==="licextend"){ licSet(v,"extend"); }
   else if(act==="licreset"){ licSet(v,"reset"); }
   else if(act==="licreduce"){ licSet(v,"reduce"); }
@@ -4526,8 +4518,14 @@ document.addEventListener("click",function(ev){
   else if(act==="licapprovechange"){ licSet(v,"approvechange"); }
   else if(act==="licrejectchange"){ licSet(v,"rejectchange"); }
   else if(act==="licrevoke"){ licSet(v,"revoke"); }
+  else if(act==="licq30"){ licSet(v,"approve",30,true); }
+  else if(act==="licplus7"){ licSet(v,"extend",7,true); }
+  else if(act==="licplus30"){ licSet(v,"extend",30,true); }
+  else if(act==="licminus7"){ licSet(v,"reduce",7,true); }
+  else if(act==="licminus30"){ licSet(v,"reduce",30,true); }
   else if(act==="licapproveinput"){ licSet((document.getElementById("lic-key-input")||{}).value,"approve"); }
-  else if(act==="licunlimitedinput"){ licSet((document.getElementById("lic-key-input")||{}).value,"unlimited"); }
+  else if(act==="licq30input"){ licSet((document.getElementById("lic-key-input")||{}).value,"approve",30,true); }
+  else if(act==="licunlimitedinput"){ licSet((document.getElementById("lic-key-input")||{}).value,"unlimited",0,true); }
   else if(act==="reload"){ reloadAll("✅ রিফ্রেশ হয়েছে"); }
   else if(act==="depapprove"||act==="depreject"){ decideDeposit(v,act==="depapprove"); }
   else if(act==="backupnow"){
