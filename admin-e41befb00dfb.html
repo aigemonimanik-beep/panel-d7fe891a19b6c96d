@@ -306,7 +306,7 @@ textarea{min-height:74px;resize:vertical}
 <div class="sbar"><i></i></div>
 <div class="sdots">লোড হচ্ছে<b>.</b><b>.</b><b>.</b></div>
 </div></div>
-<script>try{fetch("https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs?select=data&collection=eq.devstore_settings&id=eq.main",{headers:{"apikey":"sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE","Authorization":"Bearer sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE"}}).then(function(r){return r.json()}).then(function(rows){var d=rows&&rows[0]&&rows[0].data;if(!d)return;if(d.logo){var el=document.getElementById("splash-logo");if(el)el.innerHTML='<img src="'+String(d.logo).replace(/"/g,"")+'">';try{localStorage.setItem("devstore_splash_logo",d.logo)}catch(e){}}if(d.appName){var n=document.getElementById("splash-name");if(n)n.textContent=d.appName;}}).catch(function(){});}catch(e){}</script>
+<script>try{fetch("https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs?select=data&collection=eq.devstore_settings&id=eq.main",{headers:{"apikey":"sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE","Authorization":"Bearer sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE"}}).then(function(r){return r.json()}).then(function(rows){var d=rows&&rows[0]&&rows[0].data;if(!d)return;if(!d.logo&&d.logoRef){var _h={"apikey":"sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE","Authorization":"Bearer sb_publishable_-c7ZyFyJKTA4jIySN-kWUA_mzZUHPmE"};fetch("https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs?select=data&collection=eq.devstore_files&id=eq."+encodeURIComponent(d.logoRef),{headers:_h}).then(function(r){return r.json()}).then(function(mr){var m=mr&&mr[0]&&mr[0].data;if(!m||!m.chunks)return;var jobs=[];for(var i=0;i<m.chunks;i++)jobs.push(fetch("https://vnlqhfikobekmbvoefup.supabase.co/rest/v1/devstore_docs?select=data&collection=eq.devstore_files&id=eq."+encodeURIComponent(d.logoRef+"__c"+i),{headers:_h}).then(function(r){return r.json()}));return Promise.all(jobs).then(function(ps){var v=ps.map(function(x){return (x&&x[0]&&x[0].data&&x[0].data.part)||""}).join("");if(v){var el=document.getElementById("splash-logo");if(el)el.innerHTML='<img src="'+v.replace(/"/g,"")+'">';try{localStorage.setItem("devstore_splash_logo",v)}catch(e){}}});}).catch(function(){});}if(d.logo){var el=document.getElementById("splash-logo");if(el)el.innerHTML='<img src="'+String(d.logo).replace(/"/g,"")+'">';try{localStorage.setItem("devstore_splash_logo",d.logo)}catch(e){}}if(d.appName){var n=document.getElementById("splash-name");if(n)n.textContent=d.appName;}}).catch(function(){});}catch(e){}</script>
 <script>try{var _sn=localStorage.getItem("devstore_splash_name");if(_sn&&_sn!=="ডেভেলপার স্টোর")document.getElementById("splash-name").textContent=_sn;var _st=localStorage.getItem("devstore_splash_title");if(_st)document.getElementById("splash-tag").textContent=_st;var _sl=localStorage.getItem("devstore_splash_logo");if(_sl)document.getElementById("splash-logo").innerHTML='<img src="'+_sl.replace(/"/g,"")+'">';}catch(e){}</script>
 <div id="nav"></div>
 <div id="modal"></div>
@@ -323,7 +323,7 @@ var S = { settings:{}, cats:[], products:[], payments:[], users:[], deposits:[],
   sellCats:[], sellProducts:[], sellCatFilter:"all", sellEditId:null, sellStockFor:null, sellStockPieces:null, buyKind:"dev", sellQty:1, sellFmt:"sheet", sellNewMode:"auto",
   me:null, page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
 var DEFAULT_SETTINGS = { appName:"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞", logo:"", title:"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে",
-  notice:"", noticeOn:true, noticeCover:"", covers:[], depositVideoUrl:"", depositVideoFile:"", depositVideoFileName:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
+  notice:"", noticeOn:true, noticeCover:"", covers:[], logoRef:"", coverRefs:[], depositVideoUrl:"", depositVideoFile:"", depositVideoFileName:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
   supportText:"যেকোনো সমস্যা বা প্রশ্ন থাকলে সরাসরি আমাদের টেলিগ্রামে মেসেজ করুন। ডিপোজিট বা কেনাকাটা নিয়ে সমস্যা হলে TrxID / অর্ডারের তথ্য দিয়ে জানাবেন।",
   autoDeposit:true, minDeposit:50, autoRejectMinutes:0, channelLink:"" };
 var CAT_ICONS = {"ওয়েবসাইট":"🌐","মিনি অ্যাপ":"📱","অ্যাপস":"📲","টেলিগ্রাম বট":"🤖","টুলস":"🧰","কোডিং ফাইল":"💻"};
@@ -386,18 +386,18 @@ function fsPut(col,id,obj,maskFields,preconditionUt){
       if(existing) Object.keys(existing).forEach(function(k){
         if(k!=="id"&&k!=="_ut") data[k]=existing[k]; });
       Object.keys(clean).forEach(function(k){data[k]=clean[k];});
-      var qs="?collection=eq."+encodeURIComponent(col)+"&id=eq."+encodeURIComponent(id);
+      var qs="?select=id,updated_at&collection=eq."+encodeURIComponent(col)+"&id=eq."+encodeURIComponent(id);
       if(preconditionUt) qs+="&updated_at=eq."+encodeURIComponent(preconditionUt);
       return sbFetch(qs,{method:"PATCH",prefer:"return=representation",
         body:{data:data,updated_at:new Date().toISOString()}}).then(function(rows){
         if(rows.length) return rows;
         if(preconditionUt) throw new Error("CAS conflict");
-        return sbFetch("",{method:"POST",prefer:"return=representation,resolution=merge-duplicates",
+        return sbFetch("?select=id,updated_at",{method:"POST",prefer:"return=representation,resolution=merge-duplicates",
           body:{collection:col,id:id,data:data}});
       });
     });
   }
-  return sbFetch("",{method:"POST",prefer:"return=representation,resolution=merge-duplicates",
+  return sbFetch("?select=id,updated_at",{method:"POST",prefer:"return=representation,resolution=merge-duplicates",
     body:{collection:col,id:id,data:clean}});
 }
 function fsQuery(col,field,value){
@@ -414,6 +414,42 @@ function fsDeleteCas(col,id,ut){
     "&updated_at=eq."+encodeURIComponent(ut),
     {method:"DELETE",prefer:"return=representation"}).then(function(rows){
     if(!rows.length) throw new Error("CAS conflict"); return rows; });
+}
+/* settings media (logo/covers) live in separate chunked file docs;
+   settings doc keeps only references so save stays small/fast */
+function putDataUrlChunked(ref,dataUrl){
+  var CH=100000,parts=[];
+  for(var i=0;i<dataUrl.length;i+=CH) parts.push(dataUrl.slice(i,i+CH));
+  if(!parts.length) parts=[""];
+  var step=Promise.resolve();
+  parts.forEach(function(part,i){ step=step.then(function(){ return fsPut(C.files,ref+"__c"+i,{part:part}); }); });
+  return step.then(function(){ return fsPut(C.files,ref,{kind:"dataurl",chunks:parts.length,size:dataUrl.length}); })
+    .then(function(){ return ref; });
+}
+function getDataUrlChunked(ref){
+  if(!ref) return Promise.resolve("");
+  return fsGet(C.files,ref).then(function(meta){
+    if(!meta||!meta.chunks) return "";
+    var jobs=[]; for(var i=0;i<meta.chunks;i++) jobs.push(fsGet(C.files,ref+"__c"+i));
+    return Promise.all(jobs).then(function(ps){ return ps.map(function(x){return (x&&x.part)||"";}).join(""); });
+  }).catch(function(){ return ""; });
+}
+function hydrateSettingsMedia(st){
+  if(!st) return Promise.resolve(st);
+  var jobs=[];
+  if(!st.logo&&st.logoRef) jobs.push(getDataUrlChunked(st.logoRef).then(function(v){ if(v) st.logo=v; }));
+  var refs=Array.isArray(st.coverRefs)?st.coverRefs:[];
+  var hasCover=Array.isArray(st.covers)&&st.covers.some(function(x){return x;});
+  if(!hasCover&&refs.some(function(x){return x;})){
+    jobs.push(Promise.all(refs.map(function(r){ return r?getDataUrlChunked(r):Promise.resolve(""); }))
+      .then(function(vals){ st.covers=vals; }));
+  }
+  return Promise.all(jobs).then(function(){ return st; });
+}
+function slimSettingsForStore(st){
+  var o=Object.assign({},st||{});
+  o.logo=""; o.noticeCover=""; o.covers=[];
+  return o;
 }
 /* balance change with compare-and-swap on updateTime: never wipes, retries on conflict */
 function changeBalance(uid,delta,allowNegative,reason,ref){
@@ -744,14 +780,14 @@ function loadCatalog(){
     var jobs=[]; for(var i=0;i<meta.chunks;i++) jobs.push(fsGet(C.settings,"catalog__c"+i));
     return Promise.all(jobs).then(function(parts){
       var txt=parts.map(function(x){return (x&&x.part)||"";}).join("");
-      applyCatalog(JSON.parse(txt));
+      applyCatalog(JSON.parse(txt)); return hydrateSettingsMedia(S.settings);
     });
   });
 }
 function publishCatalog(){
   if(!IS_ADMIN) return;
   try{
-    var cat={settings:S.settings,cats:S.cats,products:S.products,
+    var cat={settings:slimSettingsForStore(S.settings),cats:S.cats,products:S.products,
       payments:S.payments,sellCats:S.sellCats,
       /* শিটের পাবলিক লিংক ইউজারদের ক্যাটালগে যাবে না — লিংক পেলে যে কেউ শিটের সব অ্যাকাউন্ট পড়তে পারবে */
       sellProducts:S.sellProducts.map(function(x){ var o=Object.assign({},x);
@@ -803,6 +839,7 @@ function loadAllFull(){
     try{localStorage.removeItem("devstore_ads_cache");sessionStorage.removeItem("devstore_entry_ad_done");}catch(e){}
     try{localStorage.setItem("devstore_splash_name",S.settings.appName||"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞");localStorage.setItem("devstore_splash_title","ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে");
       try{if(S.settings.logo)localStorage.setItem("devstore_splash_logo",S.settings.logo);else localStorage.removeItem("devstore_splash_logo");}catch(e2){}}catch(e){} saveCache();
+    return hydrateSettingsMedia(S.settings);
   });
 }
 function refreshMe(){ if(S.me) return fsGet(C.users,S.me.id).then(function(u){ if(u) S.me=u; }); return Promise.resolve(); }
@@ -3362,7 +3399,7 @@ function adminSettings(){
      '<label class="fl">📢 নোটিশ চালু / বন্ধ</label>'+
      '<label class="switch"><input type="checkbox" id="set-notice-on" '+(st.noticeOn===false?"":"checked")+'><span class="sl"></span></label>'+
      '<div class="small" style="margin-top:5px">নোটিশ লিখে চালু রেখে নিচের 💾 সেটিংস সেভ করুন বাটনে ট্যাপ করলেই ইউজাররা হোম পেজে নোটিশটা দেখতে পাবে। বন্ধ করলে বা লেখা খালি রাখলে নোটিশ দেখাবে না।</div>';
-  var _slotCovers=Array.isArray(st.covers)?st.covers.filter(function(x){return x;}):[];
+  var _slotCovers=Array.isArray(st.covers)?st.covers.slice():[];
   if(!_slotCovers.length&&st.noticeCover) _slotCovers=[st.noticeCover];
   var _bnNum=["১","২","৩","৪","৫"];
   h+='<label class="fl">🖼 হোম পেজের কভার ফটো — আলাদা আলাদা ৫টা সেকশন</label>'+
@@ -4070,7 +4107,8 @@ function saveSettings(){
   var vidFile=(vidFileEl&&vidFileEl.files[0])||null;
   if(vidFile&&vidFile.size>MAX_FILE_BYTES){ toast("🎬 ভিডিও ফাইলটা 10MB-এর বেশি বড় ভাই — ছোট ভিডিও দিন, অথবা ভিডিওর লিংক দিন"); return; }
   if(vidFile&&!vidFile.size){ toast("🎬 ভিডিও ফাইলটা খালি ভাই — অন্য ভিডিও দিন, অথবা ভিডিওর লিংক দিন"); return; }
-  var oldCovers=Array.isArray(S.settings.covers)?S.settings.covers.filter(function(x){return x;}):[];
+  var oldCovers=Array.isArray(S.settings.covers)?S.settings.covers.slice():[];
+  var oldCoverRefs=Array.isArray(S.settings.coverRefs)?S.settings.coverRefs.slice():[];
   if(!oldCovers.length&&S.settings.noticeCover) oldCovers=[S.settings.noticeCover];
   var slotFiles=[], slotRemove=[];
   for(var _si=0;_si<5;_si++){
@@ -4081,7 +4119,7 @@ function saveSettings(){
   }
   if(vidFile) toast("🎬 ভিডিও আপলোড হচ্ছে ভাই, একটু অপেক্ষা করুন... পেজ বন্ধ করবেন না");
   var step=Promise.all([
-    (logoInput&&logoInput.files[0])?compressImage(logoInput.files[0],400,0.8):Promise.resolve(S.settings.logo||""),
+    (logoInput&&logoInput.files[0])?compressImage(logoInput.files[0],400,0.8):Promise.resolve(null),
     Promise.all(slotFiles.map(function(f){ return f?compressImage(f,1024,0.78):Promise.resolve(null); })),
     vidFile?uploadFileChunked("deposit-video",vidFile,function(done,total){
               if(done===total||done%5===0) toast("🎬 ভিডিও আপলোড হচ্ছে... "+Math.round(done*100/total)+"% — অপেক্ষা করুন ভাই");
@@ -4089,22 +4127,29 @@ function saveSettings(){
            :Promise.resolve(null)]);
   step.then(function(parts){
     var logo=parts[0], slotNew=parts[1], uploadedVid=parts[2];
-    var covers=[];
+    var coverRefs=["","","","",""], mediaJobs=[];
     for(var _sj=0;_sj<5;_sj++){
-      var _val=slotNew[_sj]||(slotRemove[_sj]?"":(oldCovers[_sj]||""));
-      if(_val) covers.push(_val);
+      (function(sj){
+        if(slotNew[sj]) mediaJobs.push(putDataUrlChunked("settings-cover-"+sj,slotNew[sj]).then(function(r){ coverRefs[sj]=r; }));
+        else if(!slotRemove[sj]&&oldCoverRefs[sj]) coverRefs[sj]=oldCoverRefs[sj];
+        else if(!slotRemove[sj]&&oldCovers[sj]) mediaJobs.push(putDataUrlChunked("settings-cover-"+sj,oldCovers[sj]).then(function(r){ coverRefs[sj]=r; }));
+      })(_sj);
     }
+    var logoRef=S.settings.logoRef||"";
+    if(logo) mediaJobs.push(putDataUrlChunked("settings-logo",logo).then(function(r){ logoRef=r; }));
+    else if(!logoRef&&S.settings.logo) mediaJobs.push(putDataUrlChunked("settings-logo",S.settings.logo).then(function(r){ logoRef=r; }));
     var coverTrimmed=false;
     var noticeCover=""; /* কভার এখন covers তালিকাতেই থাকে, দ্বিগুণ সেভ নয় */
     var depositVideoFile=S.settings.depositVideoFile||"";
     var depositVideoFileName=S.settings.depositVideoFileName||"";
     if(vidRemove&&vidRemove.checked){ depositVideoFile=""; depositVideoFileName=""; }
     if(uploadedVid){ depositVideoFile=uploadedVid; depositVideoFileName=vidFile.name||""; }
+    return Promise.all(mediaJobs).then(function(){
     var obj={ appName:document.getElementById("set-name").value.trim()||DEFAULT_SETTINGS.appName,
-      title:document.getElementById("set-title").value.trim(), logo:logo,
+      title:document.getElementById("set-title").value.trim(), logo:"", logoRef:logoRef,
       notice:document.getElementById("set-notice").value.trim(),
       noticeOn:document.getElementById("set-notice-on").checked,
-      noticeCover:noticeCover, covers:covers,
+      noticeCover:noticeCover, covers:[], coverRefs:coverRefs,
       depositVideoUrl:vidUrlEl?vidUrlEl.value.trim():"",
       depositVideoFile:depositVideoFile, depositVideoFileName:depositVideoFileName,
       depositOn:document.getElementById("set-deposit-on").checked,
@@ -4120,7 +4165,7 @@ function saveSettings(){
       return fsPut(C.settings,"main",obj,Object.keys(obj)).then(function(){
         return fsGet(C.settings,"main");
       }).then(function(saved){
-        var ok=saved&&(saved.covers||[]).length===covers.length&&
+        var ok=saved&&JSON.stringify(saved.coverRefs||[])===JSON.stringify(coverRefs)&&(saved.logoRef||"")===logoRef&&
           (saved.depositVideoFile||"")===depositVideoFile&&
           (saved.depositVideoUrl||"")===obj.depositVideoUrl&&saved.appName===obj.appName;
         if(!ok) throw new Error("সেভ যাচাই হয়নি");
@@ -4132,6 +4177,7 @@ function saveSettings(){
     }
     toast("💾 সেভ হচ্ছে ভাই, একটু অপেক্ষা করুন...");
     return putSettings(3);
+    });
   }).then(function(coverTrimmed){
     reloadAll(coverTrimmed?"✅ সেটিংস সেভ হয়েছে (কভার সর্বোচ্চ ৫টা, তাই প্রথম ৫টাই রাখা হয়েছে)":"✅ সেটিংস সেভ হয়েছে");
   }).catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
