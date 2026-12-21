@@ -1516,6 +1516,29 @@ function openProduct(id){
   document.getElementById("modal").innerHTML=h;
   updateBuyMsg();
 }
+
+var _sellStockRefreshing=false;
+function refreshSellStockFresh(){
+  if(_sellStockRefreshing) return Promise.resolve();
+  _sellStockRefreshing=true;
+  return fsList(C.sellproducts).then(function(rows){
+    var byId={}; (rows||[]).forEach(function(r){ byId[r.id]=r; });
+    var changed=false;
+    (S.sellProducts||[]).forEach(function(p){
+      var r=byId[p.id]; if(!r) return;
+      ["stockCount","manualStock","mode","plans","active"].forEach(function(k){
+        if(JSON.stringify(p[k])!==JSON.stringify(r[k])){ p[k]=r[k]; changed=true; }
+      });
+    });
+    if(changed){
+      var p2=buyProductObj();
+      var se=document.getElementById("sell-stock"), ce=document.getElementById("sell-can");
+      if(p2&&S.buyKind==="sell"&&se){ se.innerHTML="স্টক: <b>"+sellAvailStock(p2)+" পিস</b>"; if(ce) ce.textContent=sellCanTake(p2)+" পিস"; updateBuyMsg(); }
+      else if(!document.getElementById("modal").innerHTML) render();
+      saveCache();
+    }
+  }).catch(function(){}).then(function(){ _sellStockRefreshing=false; });
+}
 function openSellProduct(id){
   var p=S.sellProducts.filter(function(x){return x.id===id;})[0]; if(!p) return;
   S.buyId=id; S.buyKind="sell"; S.sellFmt="sheet"; S.buyPlanIdx=0;
@@ -1549,7 +1572,7 @@ function openSellProduct(id){
   if(anyStock>0) h+='<button class="btn btn-main" id="buy-btn" data-act="buy" data-v="'+p.id+'">🛒 কিনুন</button>';
   h+='<button class="btn btn-ghost" data-act="closemodal">বন্ধ করুন</button></div></div>';
   document.getElementById("modal").innerHTML=h;
-  renderSellFmt(); updateBuyMsg();
+  renderSellFmt(); updateBuyMsg(); refreshSellStockFresh();
 }
 function renderSellFmt(){
   var p=buyProductObj(), wrap=document.getElementById("sell-fmt-wrap");
@@ -1615,7 +1638,7 @@ function doSellBuy(p){
           manual?"অ্যাডমিন নিজে হাতে অ্যাকাউন্ট পাঠিয়ে দিবেন — ডেলিভারি হলেই বটের ইনবক্সে জানিয়ে দেওয়া হবে, একটু অপেক্ষা করুন।"
                 :"ডেলিভারি এক মিনিটের মধ্যে আপনার বটের ইনবক্সে পৌঁছে যাবে। নিচের বাটনে টিপ দিলেই বটের ইনবক্স খুলবে, ওখানে প্রোডাক্টটা দেখতে পারবেন।",
           orderExplainHtml(order));
-        setTimeout(function(){ reloadAll(); },8000);
+        setTimeout(refreshSellStockFresh,1500); setTimeout(refreshSellStockFresh,4000); setTimeout(function(){ reloadAll(); },8000);
       }).catch(function(e){
         var undo=(_plStock!==null?adjustPlanStock(C.sellproducts,p.id,_plIdx,_pl.label,qty):Promise.resolve())
           .then(function(){ return manual?adjustManualStock(p.id,qty):null; });
@@ -3841,7 +3864,7 @@ function init(){
         return fsGet(C.settings,"backupStatus");
       }).then(function(bs){
         S.backupStatus=bs; publishCatalog(); render();
-        setInterval(pollPendingHistory,5000);
+        setInterval(pollPendingHistory,5000); setInterval(refreshSellStockFresh,10000);
       });
     }
     var dataReady=ensureMe().then(function(){ return mergeGuestIntoTg(myIdentity()); }).then(function(){ return refreshMe(); }).then(loadMine);
@@ -3850,7 +3873,7 @@ function init(){
         '<div class="empty" style="padding-top:90px">🚫 আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে।<br>সাপোর্টে যোগাযোগ করুন।</div>'; return; }
       render();
       setInterval(function(){ refreshMe().then(function(){ if(S.page==="home"||S.page==="profile") render(); }); },120000);
-      setInterval(pollPendingHistory,5000);
+      setInterval(pollPendingHistory,5000); setInterval(refreshSellStockFresh,10000);
     });
   }).catch(function(e){
     OFFLINE=true;
