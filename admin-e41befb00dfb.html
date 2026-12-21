@@ -392,7 +392,7 @@ var C = { settings:"devstore_settings", cats:"devstore_categories", products:"de
   apiapps:"devstore_apiapps", apirequests:"devstore_apirequests", apireveals:"devstore_apireveals" };
 var S = { settings:{}, cats:[], products:[], payments:[], users:[], deposits:[], orders:[],
   sellCats:[], sellProducts:[], sellCatFilter:"all", sellEditId:null, sellStockFor:null, sellStockPieces:null, stockSheetOpen:false, stockSheetFor:null, stockSheetRows:null, buyKind:"dev", sellQty:1, sellFmt:"sheet", sellNewMode:"auto",
-  me:null, apiApp:null, apiApps:[], apiOpen:false, apiAdminTab:"pending", apiRevealId:"", apiKeyPlain:"", apiKeyPlainFor:"", page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
+  me:null, apiApp:null, apiApps:[], apiOpen:false, apiHidden:false, apiAdminTab:"pending", apiRevealId:"", apiKeyPlain:"", apiKeyPlainFor:"", apiKeyLoading:false, apiKeyError:"", page:((function(){var q=new URLSearchParams(location.search).get("page");return (q==="support"||q==="history"||q==="profile"||q==="deposit")?q:"home";})()), catFilter:"all", depMethod:null, depShot:"", buyOpt:"file", adminPage:"menu", editId:null, adminUserId:null, broadcasts:[] };
 var DEFAULT_SETTINGS = { appName:"𝐌𝐚𝐫𝐤𝐞𝐭𝐍𝐨𝐯𝐚 𝐒𝐭𝐨𝐫𝐞", logo:"", title:"ওয়েবসাইট • মিনি অ্যাপ • টেলিগ্রাম বট • অ্যাপ • টুলস, VPN - Proxy - Meil - এই জিনিসগুলো পাওয়া যাবে",
   notice:"", noticeOn:true, noticeCover:"", covers:[], logoRef:"", coverRefs:[], depositVideoUrl:"", depositVideoFile:"", depositVideoFileName:"", depositOn:true, supportLink:"https://t.me/SmartBDOfficial_Admin",
   supportText:"যেকোনো সমস্যা বা প্রশ্ন থাকলে সরাসরি আমাদের টেলিগ্রামে মেসেজ করুন। ডিপোজিট বা কেনাকাটা নিয়ে সমস্যা হলে TrxID / অর্ডারের তথ্য দিয়ে জানাবেন।",
@@ -3816,13 +3816,14 @@ function apiDocsText(){
 "        out+=bytes(a^b for a,b in zip(cipher[len(out):],ks))",
 "    return json.loads(bytes(out[:len(cipher)]).decode())",
 "",
-"নিরাপত্তা: key ফাঁস হলে সাথে সাথে সাপোর্টে জানান — অ্যাডমিন পুরনো key বাতিল করে নতুন দিতে পারবে।"
+"নিরাপত্তা: key ফাঁস হলে প্রোফাইল → 🔑 API Key → 🔄 API key Reset করুন — পুরনোটা সাথে সাথে বন্ধ হয়ে নতুন key আসবে, বটের ইনবক্সেও জানানো হবে। বারবার Reset করা যাবে।"
 ].join("\n");
 }
+function apiKeyCacheId(app){ return (app&&app.keyId||"")+"_"+String((app&&app.keyHash)||"").slice(0,16); }
 function apiCachedKey(app){
   if(!app||!app.keyId) return "";
-  if(S.apiKeyPlain&&S.apiKeyPlainFor===app.keyId) return S.apiKeyPlain;
-  try{ return localStorage.getItem("ds_api_key_"+app.keyId)||""; }catch(e){ return ""; }
+  if(S.apiKeyPlain&&S.apiKeyPlainFor===apiKeyCacheId(app)) return S.apiKeyPlain;
+  try{ return localStorage.getItem("ds_api_key_"+apiKeyCacheId(app))||""; }catch(e){ return ""; }
 }
 function copyTextValue(txt,msg){
   var done=function(){ toast(msg||"✅ কপি হয়েছে"); };
@@ -3851,7 +3852,8 @@ function apiSectionHtml(){
   var me=S.me||{}, app=S.apiApp;
   var h='<button class="btn btn-main apibtn" data-act="apitoggle">🔑 API Key'+
     (app?' <small>• '+apiStatusBn(app.status)+'</small>':"")+'</button>';
-  if(!S.apiOpen) return h;
+  var apiApproved=app&&(app.status==="approved"||app.status==="suspended");
+  if(apiApproved ? S.apiHidden : !S.apiOpen) return h;
   h+='<div class="panel apipanel">';
   if(!me.id){ return h+'<div class="notice">বট থেকে অ্যাপে ঢুকুন ভাই।</div></div>'; }
   if(app&&(app.status==="approved"||app.status==="suspended")){
@@ -3864,14 +3866,12 @@ function apiSectionHtml(){
       h+='<label class="fl">🔐 API Key (secret)</label>'+
          '<input readonly value="'+esc(plain)+'">'+
          '<button class="btn btn-green" data-act="apicopykey">📋 এক ক্লিকে API key কপি করুন</button>';
-    }else if(S.apiRevealId){
-      h+='<div class="small" style="margin:8px 0">বটের ইনবক্সে পাঠানো ৬ সংখ্যার কোডটা দিন:</div>'+
-         '<input id="api-reveal-code" inputmode="numeric" maxlength="6" placeholder="৬ সংখ্যার কোড">'+
-         '<button class="btn btn-green" data-act="apirevealcode">✅ কোড দিয়ে key দেখুন</button>'+
-         '<button class="btn btn-ghost" data-act="apirevealcancel">বাতিল</button>';
     }else{
-      h+='<button class="btn btn-green" data-act="apireveal">👁 আমার API key দেখুন</button>';
+      if(!S.apiKeyLoading&&!S.apiKeyError) setTimeout(function(){ startApiReveal(false); },0);
+      h+='<div class="small" style="margin:8px 0">'+(S.apiKeyError?esc(S.apiKeyError):"⏳ আপনার API key আসছে...")+'</div>';
+      if(S.apiKeyError) h+='<button class="btn btn-green" data-act="apireveal">🔄 আবার চেষ্টা করুন</button>';
     }
+    h+='<button class="btn btn-blue" data-act="apireset">🔄 API key Reset / Change করুন</button>';
     h+='<div class="rowbtns"><button class="btn btn-blue" data-act="apidocdl">📄 ডকুমেন্ট ডাউনলোড</button>'+
        '<button class="btn btn-blue" data-act="apidoccopy">📋 ডকুমেন্ট কপি</button></div>'+
        '<details style="margin-top:10px"><summary>📖 ডকুমেন্ট দেখুন</summary><pre style="white-space:pre-wrap;font-size:12px;line-height:1.5">'+esc(apiDocsText())+'</pre></details>';
@@ -3894,41 +3894,58 @@ function apiSectionHtml(){
      '<button class="btn btn-main" data-act="apisubmit">📨 আবেদন সাবমিট করুন</button>';
   return h+"</div>";
 }
-/* নিজের secret key চেক: বটের ইনবক্সে একবারের কোড যাবে, কোড মিললেই
-   key এই ফোনের ব্রাউজারের জন্য encrypted হয়ে আসবে (একবারের চাবি দিয়ে),
-   তারপর এই ফোনে এক ক্লিকে কপি করা যাবে। আসল key ডাটাবেসে খোলা থাকে না। */
+/* নিজের secret key সরাসরি দেখা/Reset: কোনো কোড লাগবে না। Telegram-এর
+   নিজের যাচাই তথ্য (initData) সার্ভারের চাবিতে encrypted করে পাঠানো হয়,
+   সার্ভার যাচাই করে key শুধু এই ফোনের একবারের চাবিতে encrypted ফেরত দেয়।
+   আসল key ডাটাবেসে খোলা থাকে না। */
 var _apiRevealPriv=null, _apiRevealPoll=null;
 function b64uToBytes(t){
   t=String(t||"").replace(/-/g,"+").replace(/_/g,"/");
   while(t.length%4) t+="=";
   return b64dec(t);
 }
-function startApiReveal(){
+function startApiReveal(isReset){
   var me=S.me||{}, app=S.apiApp;
   if(!app||!app.keyId){ toast("API key পাওয়া যায়নি ভাই"); return; }
-  if(!crypto.subtle||!crypto.subtle.generateKey){ toast("এই ব্রাউজারে key দেখা যাবে না — বটের ইনবক্সে দেখুন ভাই"); return; }
-  toast("⏳ বটের ইনবক্সে কোড পাঠানো হচ্ছে...");
+  if(S.apiKeyLoading) return;
+  var tg=window.Telegram&&window.Telegram.WebApp;
+  var initData=tg&&tg.initData;
+  if(!initData){ S.apiKeyError="বট থেকে মিনি অ্যাপ খুললেই API key সরাসরি দেখা যাবে ভাই।"; render(); return; }
+  if(!crypto.subtle||!crypto.subtle.generateKey){ S.apiKeyError="এই ব্রাউজারে key দেখা যাবে না — বটের ইনবক্সে দেখুন ভাই।"; render(); return; }
+  S.apiKeyLoading=true; S.apiKeyError=""; render();
+  var kpRef=null, jwkRef=null;
   crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveBits"]).then(function(kp){
-    _apiRevealPriv=kp.privateKey;
+    kpRef=kp; _apiRevealPriv=kp.privateKey;
     return crypto.subtle.exportKey("jwk",kp.publicKey);
   }).then(function(jwk){
+    jwkRef={kty:jwk.kty,crv:jwk.crv,x:jwk.x,y:jwk.y};
+    return fsGet(C.settings,"apiRevealServer");
+  }).then(function(srv){
+    if(!srv||!srv.pubJwk) throw new Error("সার্ভার তৈরি হচ্ছে — একটু পরে আবার খুলুন ভাই");
+    return crypto.subtle.importKey("jwk",{kty:"EC",crv:"P-256",x:srv.pubJwk.x,y:srv.pubJwk.y},
+      {name:"ECDH",namedCurve:"P-256"},false,[]);
+  }).then(function(serverPub){
+    return crypto.subtle.deriveBits({name:"ECDH",public:serverPub},kpRef.privateKey,256);
+  }).then(function(shared){
+    return crypto.subtle.digest("SHA-256",shared);
+  }).then(function(h){
+    var key=new Uint8Array(h), nonce=crypto.getRandomValues(new Uint8Array(12));
+    var payload=JSON.stringify({initData:initData,uid:me.id,tgId:me.tgId||app.tgId||"",
+      keyId:app.keyId,action:isReset?"reset":"reveal",pubJwk:jwkRef,
+      nonce:randHex(16),ts:Math.floor(Date.now()/1000)});
+    return xorStream(key,nonce,new TextEncoder().encode(payload)).then(function(cipher){
+      return hmacTag(key,nonce,cipher).then(function(tag){
+        return "api1:"+b64enc(nonce)+":"+tag+":"+b64enc(cipher);
+      });
+    });
+  }).then(function(authEnc){
     var id=uid2("rev"), now=new Date();
     S.apiRevealId=id;
     return fsPut(C.apireveals,id,{uid:me.id,tgId:me.tgId||app.tgId||"",keyId:app.keyId,
-      pubJwk:{kty:jwk.kty,crv:jwk.crv,x:jwk.x,y:jwk.y},status:"pending-code",
-      createdAt:now.toISOString(),expiresAt:new Date(now.getTime()+600000).toISOString(),
-      code:"",attempts:0,resultEnc:"",serverPubJwk:null,error:""});
-  }).then(function(){ render(); toast("📩 বটের ইনবক্সে কোড গেছে — কোডটা এখানে দিন"); })
-    .catch(function(e){ S.apiRevealId=""; toast("কোড পাঠানো যায়নি: "+e.message); render(); });
-}
-function submitApiRevealCode(){
-  var el=document.getElementById("api-reveal-code");
-  var code=el?el.value.trim():"";
-  if(!/^\d{6}$/.test(code)){ toast("৬ সংখ্যার কোডটা দিন ভাই"); return; }
-  if(!S.apiRevealId||!_apiRevealPriv){ toast("আবার 👁 বাটনে ট্যাপ করুন ভাই"); return; }
-  toast("⏳ যাচাই হচ্ছে...");
-  fsPut(C.apireveals,S.apiRevealId,{code:code,status:"code-entered",error:""},
-        ["code","status","error"]).then(function(){
+      action:isReset?"reset":"reveal",authEnc:authEnc,pubJwk:jwkRef,status:"pending",
+      createdAt:now.toISOString(),expiresAt:new Date(now.getTime()+300000).toISOString(),
+      resultEnc:"",serverPubJwk:null,error:""});
+  }).then(function(){
     var tries=0;
     clearInterval(_apiRevealPoll);
     _apiRevealPoll=setInterval(function(){
@@ -3938,23 +3955,30 @@ function submitApiRevealCode(){
         if(d.status==="done"&&d.resultEnc&&d.serverPubJwk){
           clearInterval(_apiRevealPoll);
           decryptApiReveal(d).then(function(plain){
-            var app=S.apiApp||{};
-            S.apiKeyPlain=plain; S.apiKeyPlainFor=app.keyId||d.keyId||"";
-            try{ localStorage.setItem("ds_api_key_"+S.apiKeyPlainFor,plain); }catch(e){}
-            S.apiRevealId=""; _apiRevealPriv=null; render();
-            toast("✅ API key এসেছে — এক ক্লিকে কপি করুন");
-          }).catch(function(){ toast("key খোলা যায়নি — আবার চেষ্টা করুন ভাই"); });
-        }else if(d.status==="code-sent"&&d.error==="wrong_code"){
-          clearInterval(_apiRevealPoll); toast("❌ কোড মেলেনি ভাই — বটের ইনবক্সের কোডটা আবার দিন");
+            return loadMine().then(function(){
+              var app2=S.apiApp||app;
+              S.apiKeyPlain=plain; S.apiKeyPlainFor=apiKeyCacheId(app2);
+              try{ localStorage.setItem("ds_api_key_"+S.apiKeyPlainFor,plain); }catch(e){}
+              S.apiRevealId=""; _apiRevealPriv=null; S.apiKeyLoading=false; S.apiKeyError=""; render();
+              toast(isReset?"✅ নতুন API key এসেছে — বটের ইনবক্সেও জানানো হয়েছে":"✅ API key এসেছে — এক ক্লিকে কপি করুন");
+            });
+          }).catch(function(){ S.apiKeyLoading=false; S.apiKeyError="key খোলা যায়নি — আবার চেষ্টা করুন ভাই।"; render(); });
         }else if(d.status==="error"||d.status==="expired"){
-          clearInterval(_apiRevealPoll); S.apiRevealId=""; render();
-          toast("কোডের সময় শেষ — আবার 👁 বাটনে ট্যাপ করুন ভাই");
+          clearInterval(_apiRevealPoll); S.apiRevealId=""; S.apiKeyLoading=false;
+          S.apiKeyError="key আনা যায়নি — বট থেকে অ্যাপ আবার খুলে চেষ্টা করুন ভাই।"; render();
         }else if(tries>45){
-          clearInterval(_apiRevealPoll); toast("সার্ভার সাড়া দিচ্ছে না — একটু পরে আবার চেষ্টা করুন ভাই");
+          clearInterval(_apiRevealPoll); S.apiKeyLoading=false;
+          S.apiKeyError="সার্ভার সাড়া দিচ্ছে না — একটু পরে আবার চেষ্টা করুন ভাই।"; render();
         }
       }).catch(function(){});
-    },2000);
-  }).catch(function(e){ toast("যাচাই যায়নি: "+e.message); });
+    },1000);
+  }).catch(function(e){ S.apiRevealId=""; S.apiKeyLoading=false; S.apiKeyError=e.message||"key আনা যায়নি ভাই।"; render(); });
+}
+function resetOwnApiKey(){
+  if(S.apiKeyLoading) return;
+  if(!confirm("API key Reset করবেন? পুরনো key সাথে সাথে বন্ধ হয়ে নতুন key আসবে।")) return;
+  S.apiKeyPlain=""; S.apiKeyPlainFor=""; S.apiKeyError="";
+  startApiReveal(true);
 }
 function decryptApiReveal(d){
   return crypto.subtle.importKey("jwk",{kty:"EC",crv:"P-256",x:d.serverPubJwk.x,y:d.serverPubJwk.y},
@@ -3995,7 +4019,7 @@ function submitApiApplication(){
     .catch(function(e){ toast("আবেদন যায়নি: "+e.message); });
 }
 function downloadApiDocs(){
-  if(!S.apiApp||S.apiApp.status!=="approved"){ toast("অ্যাপ্রুভ হলেই ডকুমেন্ট পাবেন ভাই"); return; }
+  if(!S.apiApp||(S.apiApp.status!=="approved"&&S.apiApp.status!=="suspended")){ toast("অ্যাপ্রুভ হলেই ডকুমেন্ট পাবেন ভাই"); return; }
   var blob=new Blob([apiDocsText()],{type:"text/plain;charset=utf-8"});
   var a=document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="marketnova-api-document.txt"; document.body.appendChild(a); a.click();
@@ -4020,8 +4044,8 @@ function issueApiKey(app,regen){
   toast("⏳ key তৈরি হচ্ছে...");
   Promise.all([sha256Hex(key),encryptPiece(key)]).then(function(r){
     return fsPut(C.apiapps,app.id,{status:"approved",keyId:keyId,keyHash:r[0],keyEnc:r[1],
-      keyDelivered:false,approvedAt:now,updatedAt:now,revokedAt:""},
-      ["status","keyId","keyHash","keyEnc","keyDelivered","approvedAt","updatedAt","revokedAt"]);
+      keyDelivered:false,apiNotifyPending:true,keyNotifyReason:regen?"reset":"approve",approvedAt:now,updatedAt:now,revokedAt:""},
+      ["status","keyId","keyHash","keyEnc","keyDelivered","apiNotifyPending","keyNotifyReason","approvedAt","updatedAt","revokedAt"]);
   }).then(function(){ reloadAll("✅ অ্যাপ্রুভ হয়েছে — key বটের ইনবক্সে যাবে"); })
     .catch(function(e){ toast("হয়নি: "+e.message); });
 }
@@ -4085,7 +4109,7 @@ function apiAdminAction(act,id){
   if(act==="apireconfirm"){
     if(!app.keyEnc) return issueApiKey(app,false);
     if(!confirm("আবার কনফার্ম করে API key চালু করবেন?")) return;
-    fsPut(C.apiapps,id,{status:"approved",updatedAt:now},["status","updatedAt"]).then(function(){
+    fsPut(C.apiapps,id,{status:"approved",keyDelivered:false,apiNotifyPending:true,keyNotifyReason:"approve",updatedAt:now},["status","keyDelivered","apiNotifyPending","keyNotifyReason","updatedAt"]).then(function(){
       reloadAll("✅ আবার কনফার্ম হয়েছে ভাই");
     }).catch(function(e){ toast("হয়নি: "+e.message); });
     return;
@@ -4094,7 +4118,7 @@ function apiAdminAction(act,id){
     apisuspend:"API key সাময়িক বন্ধ করবেন? অর্ডার বন্ধ থাকবে।",
     apirevoke:"key পুরোপুরি বাতিল করবেন? এটা আর চলবে না।"}[act];
   if(!confirm(conf)) return;
-  var fields={updatedAt:now};
+  var fields={updatedAt:now,apiNotifyPending:true,keyNotifyReason:act.replace("api","")};
   if(act==="apireject") fields.status="rejected";
   if(act==="apisuspend") fields.status="suspended";
   if(act==="apirevoke"){ fields.status="revoked"; fields.keyHash=""; fields.keyEnc=""; fields.revokedAt=now; }
@@ -4192,15 +4216,14 @@ document.addEventListener("click",function(ev){
   }
   else if(act==="delbuyerfield"){ var _br=el.closest(".bfrow"); if(_br){ _br.remove(); renumberBuyerFields(v); } }
   else if(act==="buy"){ doBuy(v); }
-  else if(act==="apitoggle"){ S.apiOpen=!S.apiOpen; render(); }
+  else if(act==="apitoggle"){ if(S.apiApp&&(S.apiApp.status==="approved"||S.apiApp.status==="suspended")) S.apiHidden=!S.apiHidden; else S.apiOpen=!S.apiOpen; render(); }
   else if(act==="apitab"){ S.apiAdminTab=v; render(); }
   else if(act==="apisubmit"){ submitApiApplication(); }
   else if(act==="apidocdl"){ downloadApiDocs(); }
-  else if(act==="apidoccopy"){ if(S.apiApp&&S.apiApp.status==="approved") copyTextValue(apiDocsText(),"📋 ডকুমেন্ট কপি হয়েছে"); else toast("অ্যাপ্রুভ হলেই ডকুমেন্ট পাবেন ভাই"); }
-  else if(act==="apireveal"){ startApiReveal(); }
-  else if(act==="apirevealcode"){ submitApiRevealCode(); }
-  else if(act==="apirevealcancel"){ S.apiRevealId=""; _apiRevealPriv=null; clearInterval(_apiRevealPoll); render(); }
-  else if(act==="apicopykey"){ var _pk=apiCachedKey(S.apiApp||{}); if(_pk) copyTextValue(_pk,"📋 API key কপি হয়েছে"); else toast("আগে 👁 বাটনে key দেখুন ভাই"); }
+  else if(act==="apidoccopy"){ if(S.apiApp&&(S.apiApp.status==="approved"||S.apiApp.status==="suspended")) copyTextValue(apiDocsText(),"📋 ডকুমেন্ট কপি হয়েছে"); else toast("অ্যাপ্রুভ হলেই ডকুমেন্ট পাবেন ভাই"); }
+  else if(act==="apireveal"){ S.apiKeyError=""; startApiReveal(false); }
+  else if(act==="apireset"){ resetOwnApiKey(); }
+  else if(act==="apicopykey"){ var _pk=apiCachedKey(S.apiApp||{}); if(_pk) copyTextValue(_pk,"📋 API key কপি হয়েছে"); else toast("API key আসছে — একটু অপেক্ষা করুন ভাই"); }
   else if(act==="apiapprove"||act==="apireject"||act==="apisuspend"||act==="apirevoke"||act==="apiregen"||act==="apireconfirm"){ apiAdminAction(act,v); }
   else if(act==="download"){ downloadFile(v); }
   else if(act==="paymethod"){ var _da=document.getElementById("dep-amount"),_dt=document.getElementById("dep-txn");
