@@ -660,7 +660,12 @@ function compressImage(file,maxDim,quality){
       cv.getContext("2d").drawImage(src,0,0,cv.width,cv.height);
       resolve(cv.toDataURL("image/jpeg",quality));
     }
-    function fail(){ reject(new Error("ছবিটা পড়া যায়নি ভাই — JPG বা PNG ছবি দিন")); }
+    function fail(){ readFileB64(file).then(function(b64){
+        var img=new Image();
+        img.onload=function(){ draw(img,img.width,img.height); };
+        img.onerror=function(){ reject(new Error("ছবিটা পড়া যায়নি ভাই — ছবিটা আবার বাছাই করে সেভ করুন, JPG বা PNG দিন")); };
+        img.src="data:"+(file.type||"image/jpeg")+";base64,"+b64;
+      }).catch(function(){ reject(new Error("ছবিটা পড়া যায়নি ভাই — ছবিটা আবার বাছাই করে সেভ করুন, JPG বা PNG দিন")); }); }
     if(window.createImageBitmap){
       createImageBitmap(file).then(function(bm){ draw(bm,bm.width,bm.height); }).catch(function(){
         var img=new Image(),url=URL.createObjectURL(file);
@@ -674,12 +679,25 @@ function compressImage(file,maxDim,quality){
     }
   });
 }
+function _bufToB64(buf){ var u=new Uint8Array(buf),out="",CH=32768;
+  for(var i=0;i<u.length;i+=CH) out+=String.fromCharCode.apply(null,u.subarray(i,i+CH));
+  return btoa(out); }
 function readFileB64(file){
-  return new Promise(function(resolve,reject){
+  function viaReader(){ return new Promise(function(resolve,reject){
     var r=new FileReader();
     r.onload=function(){ resolve(String(r.result).split(",")[1]||""); };
-    r.onerror=function(){reject(new Error("ফাইলটা পড়া যায়নি ভাই"));}; r.readAsDataURL(file);
-  });
+    r.onerror=function(){reject(new Error("ফাইলটা পড়া যায়নি ভাই"));};
+    r.onabort=function(){reject(new Error("ফাইলটা পড়া যায়নি ভাই"));};
+    try{ r.readAsDataURL(file); }catch(e){ reject(e); }
+  }); }
+  function attempt(n){
+    var first=(file&&file.arrayBuffer)?file.arrayBuffer().then(_bufToB64):viaReader();
+    return first.catch(function(){ return viaReader(); }).catch(function(e){
+      if(n>1) return new Promise(function(r){setTimeout(r,600);}).then(function(){return attempt(n-1);});
+      throw new Error("ফাইলটা পড়া যায়নি ভাই — ফাইলটা আবার বাছাই করে সেভ করুন");
+    });
+  }
+  return attempt(3);
 }
 /* ---------- identity ---------- */
 function myIdentity(){
@@ -4118,12 +4136,14 @@ function saveSettings(){
     slotRemove.push(!!(_rm&&_rm.checked));
   }
   if(vidFile) toast("🎬 ভিডিও আপলোড হচ্ছে ভাই, একটু অপেক্ষা করুন... পেজ বন্ধ করবেন না");
+  var failedFiles=[];
+  function soft(p,label){ return p.catch(function(e){ failedFiles.push(label); return null; }); }
   var step=Promise.all([
-    (logoInput&&logoInput.files[0])?compressImage(logoInput.files[0],400,0.8):Promise.resolve(null),
-    Promise.all(slotFiles.map(function(f){ return f?compressImage(f,1024,0.78):Promise.resolve(null); })),
-    vidFile?uploadFileChunked("deposit-video",vidFile,function(done,total){
+    (logoInput&&logoInput.files[0])?soft(compressImage(logoInput.files[0],400,0.8),"লোগো ছবি"):Promise.resolve(null),
+    Promise.all(slotFiles.map(function(f,i){ return f?soft(compressImage(f,1024,0.78),"কভার ফটো "+(i+1)):Promise.resolve(null); })),
+    vidFile?soft(uploadFileChunked("deposit-video",vidFile,function(done,total){
               if(done===total||done%5===0) toast("🎬 ভিডিও আপলোড হচ্ছে... "+Math.round(done*100/total)+"% — অপেক্ষা করুন ভাই");
-            }).then(function(){ return "deposit-video"; })
+            }).then(function(){ return "deposit-video"; }),"ডিপোজিট ভিডিও")
            :Promise.resolve(null)]);
   step.then(function(parts){
     var logo=parts[0], slotNew=parts[1], uploadedVid=parts[2];
@@ -4144,7 +4164,7 @@ function saveSettings(){
     var depositVideoFileName=S.settings.depositVideoFileName||"";
     if(vidRemove&&vidRemove.checked){ depositVideoFile=""; depositVideoFileName=""; }
     if(uploadedVid){ depositVideoFile=uploadedVid; depositVideoFileName=vidFile.name||""; }
-    return Promise.all(mediaJobs).then(function(){
+    return Promise.all(mediaJobs.map(function(j){return j.catch(function(){failedFiles.push("ছবি আপলোড");});})).then(function(){
     var obj={ appName:document.getElementById("set-name").value.trim()||DEFAULT_SETTINGS.appName,
       title:document.getElementById("set-title").value.trim(), logo:"", logoRef:logoRef,
       notice:document.getElementById("set-notice").value.trim(),
@@ -4179,7 +4199,7 @@ function saveSettings(){
     return putSettings(3);
     });
   }).then(function(coverTrimmed){
-    reloadAll(coverTrimmed?"✅ সেটিংস সেভ হয়েছে (কভার সর্বোচ্চ ৫টা, তাই প্রথম ৫টাই রাখা হয়েছে)":"✅ সেটিংস সেভ হয়েছে");
+    reloadAll(failedFiles.length?("✅ বাকি সেটিংস সেভ হয়েছে ভাই, কিন্তু "+failedFiles.join(", ")+" সেভ হয়নি — ওই ফাইলটা আবার বাছাই করে সেভ করুন"):(coverTrimmed?"✅ সেটিংস সেভ হয়েছে (কভার সর্বোচ্চ ৫টা, তাই প্রথম ৫টাই রাখা হয়েছে)":"✅ সেটিংস সেভ হয়েছে"));
   }).catch(function(e){ toast("সেভ হয়নি: "+errText(e)); });
 }
 
