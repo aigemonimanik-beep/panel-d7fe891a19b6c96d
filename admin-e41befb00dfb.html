@@ -193,6 +193,29 @@ textarea{min-height:74px;resize:vertical}
 .oldcard .amt2{font-size:12px!important}
 .oldcard .badge{font-size:9.5px!important;padding:1px 6px!important;margin-left:4px!important}
 .oldcard .delbtn{padding:2px 7px!important;font-size:10.5px!important;margin-top:3px!important;border-radius:7px!important}
+.apicard{padding:6px 7px!important;margin-bottom:5px!important;border-radius:10px!important}
+.apicard .tt{font-size:12px!important;line-height:1.25!important}
+.apicard .badge{font-size:9.5px;padding:1px 6px;margin-left:3px}
+.apicard .small{font-size:10.5px;line-height:1.35;word-break:break-word}
+.apicard .rowbtns{gap:5px;margin-top:4px}
+.apicard .rowbtns .btn,.apicard>.btn{padding:6px 3px!important;font-size:11.5px!important;margin:4px 0 0!important;border-radius:9px;line-height:1.25}
+.apicard .rowbtns a{min-width:0}
+.apistats{gap:5px!important;margin-bottom:5px!important}
+.apistats .stat{padding:5px 7px;border-radius:10px}
+.apistats .stat .v{font-size:13.5px;line-height:1.2}
+.apistats .stat .l{font-size:10.5px;line-height:1.25}
+.apitabs{gap:5px}
+.apitabs .btn{padding:7px 4px!important;font-size:12.5px!important;margin:0 0 5px!important;border-radius:10px;line-height:1.25}
+.apisec{font-size:15px!important;margin:6px 0 5px!important}
+.apibtn{padding:9px!important;font-size:13.5px!important;margin:6px 0!important;border-radius:11px}
+.apipanel{padding:8px!important;border-radius:12px;margin-bottom:7px}
+.apipanel .notice{padding:6px 8px;font-size:12px;border-radius:9px;margin-bottom:6px}
+.apipanel label.fl{font-size:11.5px;margin:6px 1px 3px}
+.apipanel input{padding:7px 8px;font-size:13px;border-radius:9px}
+.apipanel textarea{padding:7px 8px;font-size:13px;border-radius:9px;min-height:46px}
+.apipanel .btn{padding:8px 4px;font-size:12.5px;margin:6px 0 0;border-radius:10px}
+.apipanel .rowbtns{gap:5px}
+.apipanel details{margin-top:6px!important}
 .oldcard details{margin-top:2px}
 .oldcard details summary{font-size:11px!important;color:#ffd76a;font-weight:700;cursor:pointer;padding:2px 0;list-style:none}
 .oldcard .rejbox{padding:5px 7px;margin-top:4px;border-radius:8px}
@@ -3807,12 +3830,29 @@ function copyTextValue(txt,msg){
     navigator.clipboard.writeText(txt).then(done).catch(function(){ fallbackCopy(txt); done(); });
   else { fallbackCopy(txt); done(); }
 }
+function apiLooksSecret(v){
+  var t=String(v==null?"":v).trim();
+  if(!t||/\s/.test(t)) return false;
+  if(/^(mn_live_|mbk_|sk-|ghp_|github_pat_|xox[baprs]-)/i.test(t)) return true;
+  if(t.length>=28&&/^[A-Za-z0-9_\-\.]+$/.test(t)&&/[0-9]/.test(t)&&/[A-Za-z]/.test(t)) return true;
+  if(t.length>=32&&/^[A-Fa-f0-9]+$/.test(t)) return true;
+  return false;
+}
+function apiSafeText(v){ return apiLooksSecret(v)?"🔒 গোপন মান লুকানো হয়েছে":String(v==null?"":v); }
+function apiSafeTgLink(v){
+  var t=String(v==null?"":v).trim();
+  if(!t||apiLooksSecret(t)) return "";
+  if(/^@?[A-Za-z0-9_]{4,32}$/.test(t)) return normTgLink(t);
+  if(/^(https?:\/\/)?(www\.)?(t\.me|telegram\.me)\/@?[A-Za-z0-9_]{4,32}\/?$/i.test(t)) return normTgLink(t);
+  if(/^(https?:\/\/)?(www\.)?(t\.me|telegram\.me)\/\+[A-Za-z0-9_\-]{8,}$/i.test(t)) return normTgLink(t);
+  return "";
+}
 function apiSectionHtml(){
   var me=S.me||{}, app=S.apiApp;
-  var h='<button class="btn btn-main" data-act="apitoggle">🔑 API Key'+
+  var h='<button class="btn btn-main apibtn" data-act="apitoggle">🔑 API Key'+
     (app?' <small>• '+apiStatusBn(app.status)+'</small>':"")+'</button>';
   if(!S.apiOpen) return h;
-  h+='<div class="panel">';
+  h+='<div class="panel apipanel">';
   if(!me.id){ return h+'<div class="notice">বট থেকে অ্যাপে ঢুকুন ভাই।</div></div>'; }
   if(app&&(app.status==="approved"||app.status==="suspended")){
     var plain=apiCachedKey(app);
@@ -3848,7 +3888,7 @@ function apiSectionHtml(){
   }
   h+='<label class="fl">👤 আপনার নাম *</label><input id="api-name" placeholder="যেমন: মোঃ রাকিব" value="'+esc((app&&app.name)||me.name||"")+'">'+
      '<label class="fl">✈️ টেলিগ্রাম ইউজারনেম *</label><input id="api-tguser" placeholder="যেমন: @YourUsername" value="'+esc((app&&app.tgUsername)||(me.username?("@"+me.username):""))+'">'+
-     '<label class="fl">📢 টেলিগ্রাম চ্যানেল *</label><input id="api-channel" placeholder="যেমন: @YourChannel বা লিংক" value="'+esc((app&&app.channel)||"")+'">'+
+     '<label class="fl">📢 টেলিগ্রাম চ্যানেল *</label><input id="api-channel" placeholder="যেমন: @YourChannel বা লিংক" value="'+esc((app&&!apiLooksSecret(app.channel))?app.channel:"")+'">'+
      '<label class="fl">💬 WhatsApp নম্বর *</label><input id="api-whatsapp" inputmode="tel" placeholder="যেমন: 01XXXXXXXXX" value="'+esc((app&&app.whatsapp)||"")+'">'+
      '<label class="fl">🎯 কীসের জন্য API key লাগবে? *</label><textarea id="api-purpose" placeholder="যেমন: আমার টেলিগ্রাম বট থেকে VPN অ্যাকাউন্ট বিক্রি করব">'+esc((app&&app.purpose)||"")+'</textarea>'+
      '<button class="btn btn-main" data-act="apisubmit">📨 আবেদন সাবমিট করুন</button>';
@@ -3937,7 +3977,7 @@ function submitApiApplication(){
   var name=g("api-name"), tg=g("api-tguser"), ch=g("api-channel"), wa=g("api-whatsapp"), pu=g("api-purpose");
   if(name.length<3){ toast("আপনার নামটা লিখুন ভাই"); return; }
   if(!/^@?[A-Za-z0-9_]{4,}$/.test(tg.replace(/\s/g,""))){ toast("টেলিগ্রাম ইউজারনেম ঠিক করে লিখুন ভাই — যেমন @YourUsername"); return; }
-  if(ch.length<4){ toast("টেলিগ্রাম চ্যানেলের আইডি/লিংক দিন ভাই"); return; }
+  if(ch.length<4||apiLooksSecret(ch)||!apiSafeTgLink(ch)){ toast("টেলিগ্রাম চ্যানেলের @আইডি বা t.me লিংক দিন ভাই — কোনো গোপন key দেবেন না"); return; }
   if(wa.replace(/[^0-9]/g,"").length<11){ toast("WhatsApp নম্বরটা ঠিক করে দিন ভাই"); return; }
   if(pu.length<10){ toast("কীসের জন্য API key লাগবে, একটু লিখে দিন ভাই"); return; }
   if(!confirm("আবেদনটা অ্যাডমিনের কাছে পাঠাবেন?")) return;
@@ -3949,7 +3989,7 @@ function submitApiApplication(){
     keyId:"",keyHash:"",keyEnc:"",keyDelivered:false,totalOrders:0,totalSpent:0};
   fsPut(C.apiapps,me.id,doc).then(function(){
     S.apiApp=Object.assign({id:me.id},doc);
-    var mid=uid2("msg"), txt="🔑 নতুন API key আবেদন এসেছে ভাই\n👤 "+name+" ("+doc.tgUsername+")\n📢 চ্যানেল: "+ch+"\n💬 WhatsApp: "+wa+"\n🎯 কারণ: "+pu+"\nঅ্যাডমিন প্যানেল → 🔑 API Key থেকে অ্যাপ্রুভ/রিজেক্ট করুন।";
+    var mid=uid2("msg"), txt="🔑 নতুন API key আবেদন এসেছে ভাই\n👤 "+name+" ("+doc.tgUsername+")\n📢 চ্যানেল: "+apiSafeText(ch)+"\n💬 WhatsApp: "+wa+"\n🎯 কারণ: "+pu+"\nঅ্যাডমিন প্যানেল → 🔑 API Key থেকে অ্যাপ্রুভ/রিজেক্ট করুন।";
     return fsPut(C.messages,mid,{kind:"direct",type:"text",text:txt,caption:txt,targetUid:"",targetTgId:"7169508726",targetName:"",mediaChunks:0,mediaMime:"",mediaName:"",status:"pending",total:0,sent:0,failed:0,error:"",createdAt:now}).catch(function(){});
   }).then(function(){ render(); toast("✅ আবেদন জমা হয়েছে — অ্যাপ্রুভ হলেই বটের ইনবক্সে key যাবে"); })
     .catch(function(e){ toast("আবেদন যায়নি: "+e.message); });
@@ -3988,7 +4028,7 @@ function issueApiKey(app,regen){
 function apiContactBtns(a){
   var wa=String(a.whatsapp||"").replace(/[^0-9]/g,"");
   if(wa.indexOf("01")===0) wa="880"+wa.slice(1);
-  var tg=normTgLink(a.tgUsername), ch=normTgLink(a.channel), h='<div class="rowbtns">';
+  var tg=apiSafeTgLink(a.tgUsername), ch=apiSafeTgLink(a.channel), h='<div class="rowbtns">';
   if(wa) h+='<a href="https://wa.me/'+esc(wa)+'" target="_blank" style="flex:1;text-decoration:none"><button class="btn btn-green" style="width:100%">💬 WhatsApp</button></a>';
   if(tg) h+='<a href="'+esc(tg)+'" target="_blank" style="flex:1;text-decoration:none"><button class="btn btn-blue" style="width:100%">✈️ টেলিগ্রাম</button></a>';
   if(ch) h+='<a href="'+esc(ch)+'" target="_blank" style="flex:1;text-decoration:none"><button class="btn btn-blue" style="width:100%">📢 চ্যানেল</button></a>';
@@ -3996,9 +4036,9 @@ function apiContactBtns(a){
 }
 function apiAppCard(a){
   var u=(S.users||[]).filter(function(x){return x.id===a.uid||x.id===a.id;})[0]||{};
-  var hh='<div class="mini"><div class="tt">👤 '+esc(a.name||a.userName||"ইউজার")+' <span class="badge '+(a.status==="approved"?"b-ok":(a.status==="pending"?"b-pend":"b-rej"))+'">'+apiStatusBn(a.status)+'</span></div>'+
-    '<div class="small">✈️ '+esc(a.tgUsername||"")+' • 🆔 '+esc(a.tgId||u.tgId||"")+'<br>📢 চ্যানেল: '+esc(a.channel||"")+'<br>💬 WhatsApp: '+esc(a.whatsapp||"")+
-    '<br>🎯 কারণ: '+esc(a.purpose||"")+'<br>💰 ব্যালেন্স: <b>'+taka(u.balance||0)+'</b> • আবেদন: '+fmtDate(a.createdAt)+
+  var hh='<div class="mini apicard"><div class="tt">👤 '+esc(apiSafeText(a.name||a.userName||"ইউজার"))+' <span class="badge '+(a.status==="approved"?"b-ok":(a.status==="pending"?"b-pend":"b-rej"))+'">'+apiStatusBn(a.status)+'</span></div>'+
+    '<div class="small">✈️ '+esc(apiSafeText(a.tgUsername||""))+' • 🆔 '+esc(a.tgId||u.tgId||"")+'<br>📢 চ্যানেল: '+esc(apiSafeText(a.channel||""))+'<br>💬 WhatsApp: '+esc(apiSafeText(a.whatsapp||""))+
+    '<br>🎯 কারণ: '+esc(apiSafeText(a.purpose||""))+'<br>💰 ব্যালেন্স: <b>'+taka(u.balance||0)+'</b> • আবেদন: '+fmtDate(a.createdAt)+
     (a.keyId?'<br>🔑 Key ID: <b>'+esc(a.keyId)+'</b>'+(a.keyDelivered?" • key ইনবক্সে পাঠানো হয়েছে":" • key ইনবক্সে যাওয়ার অপেক্ষায়"):"")+
     '<br>🛒 API অর্ডার: '+Number(a.totalOrders||0)+'টি • মোট খরচ: '+taka(a.totalSpent||0)+
     (a.lastUsedAt?' • শেষ ব্যবহার: '+fmtDate(a.lastUsedAt):"")+'</div>';
@@ -4028,10 +4068,10 @@ function adminApiKeys(){
   var hist=apps.filter(function(a){return a.status!=="pending";});
   var appr=apps.filter(function(a){return a.status==="approved";}).length;
   var tab=S.apiAdminTab==="approved"?"approved":"pending";
-  var h='<h2 class="sec">🔑 API Key — রিসেলার কন্ট্রোল</h2>'+
-    '<div class="stats"><div class="stat"><div class="v">'+pend.length+' জন</div><div class="l">⏳ পেন্ডিং আবেদন</div></div>'+
+  var h='<h2 class="sec apisec">🔑 API Key — রিসেলার কন্ট্রোল</h2>'+
+    '<div class="stats apistats"><div class="stat"><div class="v">'+pend.length+' জন</div><div class="l">⏳ পেন্ডিং আবেদন</div></div>'+
     '<div class="stat"><div class="v">'+appr+' জন</div><div class="l">✅ অ্যাপ্রুভ করা</div></div></div>'+
-    '<div class="rowbtns"><button class="btn '+(tab==="pending"?"btn-main":"btn-ghost")+'" data-act="apitab" data-v="pending">⏳ পেন্ডিং ('+pend.length+')</button>'+
+    '<div class="rowbtns apitabs"><button class="btn '+(tab==="pending"?"btn-main":"btn-ghost")+'" data-act="apitab" data-v="pending">⏳ পেন্ডিং ('+pend.length+')</button>'+
     '<button class="btn '+(tab==="approved"?"btn-main":"btn-ghost")+'" data-act="apitab" data-v="approved">✅ অ্যাপ্রুভ / হিস্ট্রি ('+hist.length+')</button></div>';
   var list=tab==="pending"?pend:hist;
   if(!list.length) return h+'<div class="empty">'+(tab==="pending"?"এখন পেন্ডিং আবেদন নেই।":"এখনো অ্যাপ্রুভ/হিস্ট্রি নেই।")+'</div>';
